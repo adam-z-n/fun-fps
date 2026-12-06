@@ -3,16 +3,53 @@ import { isTouch } from './input'
 import { unlockAudio } from './audio'
 import { TouchControls } from './TouchControls'
 import { ScoreTable } from './ScoreTable'
-import { rating } from './scores'
+import { difficultyOf, rating } from './scores'
+import { DIFFICULTIES, DIFFICULTY_ORDER } from './difficulty'
+
+function DifficultyPicker() {
+  const difficulty = useGame((s) => s.difficulty)
+  const setDifficulty = useGame((s) => s.setDifficulty)
+  return (
+    <div className="difficulty" role="radiogroup" aria-label="Difficulty">
+      {DIFFICULTY_ORDER.map((d) => (
+        <button
+          key={d}
+          role="radio"
+          aria-checked={d === difficulty}
+          className={`${d} ${d === difficulty ? 'on' : ''}`}
+          onClick={() => setDifficulty(d)}
+        >
+          <b>{DIFFICULTIES[d].label}</b>
+          <small>{DIFFICULTIES[d].blurb}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** High scores for the selected difficulty only, so runs are compared like for like. */
+function Leaderboard({ highlight, limit }: { highlight?: number; limit: number }) {
+  const difficulty = useGame((s) => s.difficulty)
+  const scores = useGame((s) => s.highScores).filter((r) => difficultyOf(r) === difficulty)
+  if (!scores.length) return null
+  return (
+    <>
+      <h2>High scores · {DIFFICULTIES[difficulty].label}</h2>
+      <ScoreTable scores={scores} highlight={highlight} limit={limit} />
+    </>
+  )
+}
 
 function Results() {
   const r = useGame((s) => s.lastResult)
-  const scores = useGame((s) => s.highScores)
+  const all = useGame((s) => s.highScores)
   if (!r) return null
+  const scores = all.filter((x) => difficultyOf(x) === difficultyOf(r))
   const rank = scores.findIndex((x) => x.id === r.id)
   return (
     <>
       <h1>ROUND OVER</h1>
+      <div className={`diff-tag ${difficultyOf(r)}`}>{DIFFICULTIES[difficultyOf(r)].label}</div>
       {rank === 0 && scores.length > 1 && <div className="badge">New high score!</div>}
       <div className="results">
         <div>
@@ -36,7 +73,8 @@ function Results() {
         {r.points.toLocaleString()} points + <b>{r.bonus.toLocaleString()} accuracy bonus</b> · best combo {r.bestCombo}
         {r.tagged > 0 && ` · tagged ${r.tagged}×`}
       </p>
-      <ScoreTable scores={scores} highlight={r.id} limit={5} />
+      <Leaderboard highlight={r.id} limit={5} />
+      <DifficultyPicker />
     </>
   )
 }
@@ -51,7 +89,6 @@ export function Hud() {
   const hitTick = useGame((s) => s.hitTick)
   const taggedTick = useGame((s) => s.taggedTick)
   const popups = useGame((s) => s.popups)
-  const scores = useGame((s) => s.highScores)
   const start = useGame((s) => s.start)
   const accuracy = shots ? Math.round((hits / shots) * 100) : 100
   const mult = multiplierFor(combo)
@@ -125,13 +162,9 @@ export function Hud() {
               <li><kbd>Click</kbd> fire · <kbd>Space</kbd> jump · <kbd>Esc</kbd> pause</li>
             </ul>
           )}
+          <DifficultyPicker />
           <button onClick={begin}>Enter the arena</button>
-          {scores.length > 0 && (
-            <>
-              <h2>High scores</h2>
-              <ScoreTable scores={scores} limit={5} />
-            </>
-          )}
+          <Leaderboard limit={5} />
         </div>
       )}
 

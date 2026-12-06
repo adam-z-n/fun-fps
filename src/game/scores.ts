@@ -1,3 +1,5 @@
+import type { Difficulty } from './difficulty'
+
 export type Result = {
   id: number
   /** Final score: points + accuracy bonus. */
@@ -10,11 +12,13 @@ export type Result = {
   shots: number
   tagged: number
   bestCombo: number
+  /** Missing on scores saved before difficulty levels existed: treat as normal. */
+  difficulty?: Difficulty
   date: string
 }
 
 const KEY = 'neon-tag-scores-v1'
-const KEEP = 10
+const KEEP = 40 // ~10 per difficulty
 
 /** Accuracy bonus: up to +50% of points at 100% accuracy. */
 export const accuracyBonus = (points: number, accuracy: number) => Math.round(points * (accuracy / 100) * 0.5)
@@ -37,8 +41,13 @@ export function loadScores(): Result[] {
   }
 }
 
+export const difficultyOf = (r: Result): Difficulty => r.difficulty ?? 'normal'
+
 export function saveScore(list: Result[], r: Result): Result[] {
-  const next = [...list, r].sort((a, b) => b.score - a.score || b.accuracy - a.accuracy).slice(0, KEEP)
+  const sorted = [...list, r].sort((a, b) => b.score - a.score || b.accuracy - a.accuracy)
+  // Keep the top 10 of each difficulty.
+  const count: Record<string, number> = {}
+  const next = sorted.filter((x) => (count[difficultyOf(x)] = (count[difficultyOf(x)] ?? 0) + 1) <= 10).slice(0, KEEP)
   try {
     localStorage.setItem(KEY, JSON.stringify(next))
   } catch {

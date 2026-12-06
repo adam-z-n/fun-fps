@@ -1,4 +1,5 @@
 import { Vector3, type Object3D } from 'three'
+import { DIFFICULTIES, type DifficultyParams } from './difficulty'
 
 /**
  * Per-frame shared game world state (plain mutable object, never React state).
@@ -13,6 +14,8 @@ export const world = {
   stunnedUntil: 0,
   /** Can't be tagged again until this clock time. */
   invulnUntil: 0,
+  /** Current difficulty tuning, set at round start. */
+  diff: DIFFICULTIES.normal as DifficultyParams,
   /** Surfaces that block laser shots and drone orbs (and drone line of sight). */
   solids: [] as Object3D[],
   /** Set by <Projectiles/>; drones call it to launch an orb. */

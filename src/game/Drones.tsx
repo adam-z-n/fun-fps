@@ -9,9 +9,7 @@ type Vec3 = [number, number, number]
 
 const RESPAWN_AFTER = 2.5
 const FLASH_FOR = 0.15
-const TELEGRAPH = 0.7 // seconds the eye blinks before a scout fires
 const FIRE_RANGE = 45
-const GRACE = 3 // no incoming fire for the first seconds of a round
 
 const KINDS: Record<DroneKind, { points: number; color: Color; size: number }> = {
   scout: { points: 100, color: MAGENTA, size: 1.5 },
@@ -43,7 +41,7 @@ const pick = (n: number, not: number) => {
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Time between scout shots: gets shorter as the round goes on. */
-const fireInterval = (t: number) => (7 - 3 * Math.min(1, t / ROUND_SECONDS)) * rand(0.8, 1.25)
+const fireInterval = (t: number) => (7 - 3 * Math.min(1, t / ROUND_SECONDS)) * rand(0.8, 1.25) * world.diff.fireEvery
 
 function freshState(id: number, kind: DroneKind) {
   return {
@@ -55,7 +53,7 @@ function freshState(id: number, kind: DroneKind) {
     tagged: false,
     returnAt: kind === 'gold' ? rand(8, 12) : 0,
     leaveAt: 0,
-    nextFire: GRACE + rand(0.5, 5),
+    nextFire: world.diff.grace + rand(0.5, 5) * world.diff.fireEvery,
     phase: Math.random() * 10,
     speed: kind === 'runner' ? rand(0.6, 0.9) : rand(0.4, 0.8),
     radius: rand(1.2, 3.2),
@@ -129,7 +127,7 @@ function Drone({ id, kind }: { id: number; kind: DroneKind }) {
     }
 
     // Movement.
-    const mt = t + s.phase
+    const mt = (t + s.phase) * world.diff.speed // difficulty speeds up all motion
     if (kind === 'scout') {
       const [x, y, z] = SCOUT_SPOTS[s.spot]
       const a = mt * s.speed
@@ -157,11 +155,12 @@ function Drone({ id, kind }: { id: number; kind: DroneKind }) {
 
     // Scouts: telegraph, then fire an orb if they can see the player.
     let charging = false
-    if (kind === 'scout' && s.active && playing && t > GRACE) {
-      if (t >= s.nextFire - TELEGRAPH) {
+    const telegraph = world.diff.telegraph
+    if (kind === 'scout' && s.active && playing && t > world.diff.grace) {
+      if (t >= s.nextFire - telegraph) {
         tmp.from.copy(g.position)
         if (!canSee(tmp.from)) {
-          s.nextFire = t + TELEGRAPH + 0.4 // wait for a clear shot
+          s.nextFire = t + telegraph + 0.4 // wait for a clear shot
         } else if (t >= s.nextFire) {
           tmp.dir.subVectors(tmp.aim, tmp.from).normalize()
           tmp.from.addScaledVector(tmp.dir, 0.8)

@@ -7,7 +7,6 @@ import { useGame } from './store'
 import { world } from './world'
 
 const POOL = 24
-const SPEED = 11 // m/s: slow enough to see and sidestep
 const LIFE = 5
 const PLAYER_RADIUS = 0.5
 const STUN = 0.9
@@ -49,7 +48,7 @@ export function Projectiles() {
       const m = meshes.current[i]
       if (!m) continue
       if (o.alive && dt > 0) {
-        const step = SPEED * dt
+        const step = world.diff.orbSpeed * dt // slow enough to see and sidestep
         o.age += dt
         // Stop on cover.
         tmp.ray.set(o.pos, o.dir)

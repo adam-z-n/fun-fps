@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { isTouch, resetTouch } from './input'
 import { accuracyBonus, loadScores, saveScore, type Result } from './scores'
+import { world } from './world'
+import { DIFFICULTIES, loadDifficulty, saveDifficulty, type Difficulty } from './difficulty'
 
 export const ROUND_SECONDS = 60
-export const TAGGED_PENALTY = 50
 
 export type Phase = 'menu' | 'playing' | 'paused' | 'over'
 export type DroneKind = 'scout' | 'runner' | 'gold'
@@ -13,6 +14,8 @@ export type Popup = { id: number; text: string; kind: 'hit' | 'gold' | 'tagged' 
 export const multiplierFor = (combo: number) => Math.min(5, 1 + Math.floor(Math.max(0, combo - 1) / 2))
 
 type GameState = {
+  difficulty: Difficulty
+  setDifficulty: (d: Difficulty) => void
   phase: Phase
   round: number
   points: number
@@ -51,6 +54,11 @@ export const useGame = create<GameState>((set, get) => {
   }
 
   return {
+    difficulty: loadDifficulty(),
+    setDifficulty: (difficulty) => {
+      saveDifficulty(difficulty)
+      set({ difficulty })
+    },
     phase: 'menu',
     round: 0,
     points: 0,
@@ -66,7 +74,8 @@ export const useGame = create<GameState>((set, get) => {
     lastResult: null,
     highScores: loadScores(),
 
-    start: () =>
+    start: () => {
+      world.diff = DIFFICULTIES[get().difficulty]
       set((s) => ({
         phase: 'playing',
         round: s.round + 1,
@@ -79,7 +88,8 @@ export const useGame = create<GameState>((set, get) => {
         timeLeft: ROUND_SECONDS,
         popups: [],
         lastResult: null,
-      })),
+      }))
+    },
     pause: () => {
       resetTouch()
       if (get().phase === 'playing') set({ phase: 'paused' })
@@ -102,6 +112,7 @@ export const useGame = create<GameState>((set, get) => {
         shots: s.shots,
         tagged: s.tagged,
         bestCombo: s.bestCombo,
+        difficulty: s.difficulty,
         date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
       }
       set({ phase: 'over', lastResult: result, highScores: saveScore(s.highScores, result) })
@@ -128,13 +139,14 @@ export const useGame = create<GameState>((set, get) => {
       return mult
     },
     playerTagged: () => {
+      const penalty = DIFFICULTIES[get().difficulty].penalty
       set((s) => ({
-        points: Math.max(0, s.points - TAGGED_PENALTY),
+        points: Math.max(0, s.points - penalty),
         combo: 0,
         tagged: s.tagged + 1,
         taggedTick: s.taggedTick + 1,
       }))
-      popup(`Tagged −${TAGGED_PENALTY}`, 'tagged')
+      popup(`Tagged −${penalty}`, 'tagged')
     },
     setTimeLeft: (t) => set({ timeLeft: t }),
   }

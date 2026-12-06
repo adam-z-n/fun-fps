@@ -166,6 +166,7 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
   .stats strong { font-size: 20px; }
 }
 @media (max-height: 500px) {
+  .overlay .keys { display: none; } /* the touch controls label themselves */
   .overlay { justify-content: flex-start; }
   .overlay p { font-size: 13px; }
   .overlay { gap: 8px; }
@@ -173,4 +174,25 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
   .overlay ul { gap: 4px; font-size: 14px; }
   .results strong { font-size: 28px; }
   button { padding: 10px 26px; font-size: 16px; }
+}
+
+/* difficulty picker */
+.difficulty { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(620px, 100%); }
+.overlay .difficulty button {
+  margin: 0; padding: 8px 6px; border-radius: 10px; display: grid; gap: 2px; box-shadow: none;
+  background: rgba(123, 92, 255, 0.12); border: 1px solid rgba(123, 92, 255, 0.45); color: #eef;
+  font-size: 14px; letter-spacing: 0.04em; min-height: 44px;
+}
+.overlay .difficulty button small { font-size: 11px; font-weight: 400; opacity: 0.7; letter-spacing: 0; }
+.overlay .difficulty button:hover { background: rgba(123, 92, 255, 0.25); }
+.overlay .difficulty button.on { color: #05040c; border-color: transparent; }
+.overlay .difficulty button.on small { opacity: 0.8; }
+.overlay .difficulty button.easy.on { background: #4dff4d; box-shadow: 0 0 14px #4dff4d; }
+.overlay .difficulty button.normal.on { background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+.overlay .difficulty button.hard.on { background: #ff8a1f; box-shadow: 0 0 14px #ff8a1f; }
+.overlay .difficulty button.insane.on { background: var(--magenta); box-shadow: 0 0 14px var(--magenta); }
+.diff-tag { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.diff-tag.easy { color: #4dff4d; } .diff-tag.normal { color: var(--cyan); } .diff-tag.hard { color: #ff8a1f; } .diff-tag.insane { color: var(--magenta); }
+@media (max-height: 500px), (max-width: 600px) {
+  .overlay .difficulty button small { display: none; }
 }
