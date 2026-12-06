@@ -17,6 +17,7 @@ export function RoundTimer() {
     if (game.phase !== 'playing') return
 
     world.clock += Math.min(delta, 0.1)
+    if (game.mode !== 'arena') return // Core Defense has no countdown
     const left = Math.max(0, Math.ceil(ROUND_SECONDS - world.clock))
     if (left !== game.timeLeft) game.setTimeLeft(left)
     if (left === 0) {

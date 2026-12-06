@@ -6,6 +6,10 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { Arena } from './game/Arena'
 import { Player, type Controls } from './game/Player'
 import { Drones } from './game/Drones'
+import { DefenseArena } from './game/defense/DefenseArena'
+import { DefenseDrones } from './game/defense/DefenseDrones'
+import { Deployables } from './game/defense/Deployables'
+import { DefenseKeys } from './game/defense/DefenseKeys'
 import { Blaster } from './game/Blaster'
 import { RoundTimer } from './game/RoundTimer'
 import { Projectiles } from './game/Projectiles'
@@ -26,6 +30,7 @@ const keyMap: { name: Controls; keys: string[] }[] = [
 
 export default function App() {
   const phase = useGame((s) => s.phase)
+  const mode = useGame((s) => s.mode)
   const pause = useGame((s) => s.pause)
   const resume = useGame((s) => s.resume)
 
@@ -58,11 +63,19 @@ export default function App() {
         <pointLight position={[0, 5, 29]} intensity={30} color="#22e6ff" />
 
         <Suspense fallback={null}>
-          <Physics paused={phase !== 'playing'}>
-            <Arena />
+          {/* Remount the physics world per mode so the player spawns into the right level. */}
+          <Physics key={mode} paused={phase !== 'playing'}>
+            {mode === 'arena' ? <Arena /> : <DefenseArena />}
             <Player />
           </Physics>
-          <Drones />
+          {mode === 'arena' ? (
+            <Drones />
+          ) : (
+            <>
+              <DefenseDrones />
+              <Deployables />
+            </>
+          )}
           <Blaster />
           <Projectiles />
           {import.meta.env.DEV && <DevHooks />}
@@ -79,6 +92,7 @@ export default function App() {
         </EffectComposer>
       </Canvas>
       <Hud />
+      {mode === 'defense' && <DefenseKeys />}
     </KeyboardControls>
   )
 }

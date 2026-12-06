@@ -12,7 +12,7 @@ const PLATFORM_H = 1.2
 type Vec3 = [number, number, number]
 
 /** A solid block with glowing edges. */
-function NeonBlock({ position, size, edge, rotation }: { position: Vec3; size: Vec3; edge: Color; rotation?: Vec3 }) {
+export function NeonBlock({ position, size, edge, rotation }: { position: Vec3; size: Vec3; edge: Color; rotation?: Vec3 }) {
   return (
     <RigidBody type="fixed" position={position} rotation={rotation} colliders="cuboid">
       <mesh ref={solidRef} castShadow receiveShadow>
@@ -25,7 +25,7 @@ function NeonBlock({ position, size, edge, rotation }: { position: Vec3; size: V
 }
 
 /** A light column: dark shaft with glowing rings. */
-function Pillar({ x, z, base = 0, height = 3.5, color }: { x: number; z: number; base?: number; height?: number; color: Color }) {
+export function Pillar({ x, z, base = 0, height = 3.5, color }: { x: number; z: number; base?: number; height?: number; color: Color }) {
   return (
     <RigidBody type="fixed" position={[x, base + height / 2, z]} colliders={false}>
       <CylinderCollider args={[height / 2, 0.45]} />
@@ -59,7 +59,7 @@ function Arch({ z, color }: { z: number; color: Color }) {
 }
 
 /** Glowing ring painted on the floor. */
-function FloorRing({ x, z, r, color }: { x: number; z: number; r: number; color: Color }) {
+export function FloorRing({ x, z, r, color }: { x: number; z: number; r: number; color: Color }) {
   return (
     <mesh position={[x, 0.02, z]} rotation-x={-Math.PI / 2}>
       <ringGeometry args={[r - 0.12, r, 48]} />

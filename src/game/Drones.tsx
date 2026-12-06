@@ -11,7 +11,8 @@ const RESPAWN_AFTER = 2.5
 const FLASH_FOR = 0.15
 const FIRE_RANGE = 45
 
-const KINDS: Record<DroneKind, { points: number; color: Color; size: number }> = {
+type ArenaKind = Extract<DroneKind, 'scout' | 'runner' | 'gold'>
+const KINDS: Record<ArenaKind, { points: number; color: Color; size: number }> = {
   scout: { points: 100, color: MAGENTA, size: 1.5 },
   runner: { points: 150, color: LIME, size: 1.15 },
   gold: { points: 300, color: GOLD, size: 1.1 },
@@ -43,7 +44,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 /** Time between scout shots: gets shorter as the round goes on. */
 const fireInterval = (t: number) => (7 - 3 * Math.min(1, t / ROUND_SECONDS)) * rand(0.8, 1.25) * world.diff.fireEvery
 
-function freshState(id: number, kind: DroneKind) {
+function freshState(id: number, kind: ArenaKind) {
   return {
     round: -1,
     spot: kind === 'scout' ? (id * 5) % SCOUT_SPOTS.length : id % RUNNER_PATHS.length,
@@ -64,7 +65,7 @@ function freshState(id: number, kind: DroneKind) {
  * A hovering target drone. Its "vest" ring glows; when tagged it flashes white,
  * powers down, and reboots somewhere else. Scouts lob slow, dodgeable light orbs at the player.
  */
-function Drone({ id, kind }: { id: number; kind: DroneKind }) {
+function Drone({ id, kind }: { id: number; kind: ArenaKind }) {
   const cfg = KINDS[kind]
   const group = useRef<Group>(null)
   const ring = useRef<MeshStandardMaterial>(null)
@@ -220,7 +221,7 @@ function Drone({ id, kind }: { id: number; kind: DroneKind }) {
   )
 }
 
-const ROSTER: DroneKind[] = ['scout', 'scout', 'scout', 'scout', 'scout', 'scout', 'scout', 'runner', 'runner', 'runner', 'gold']
+const ROSTER: ArenaKind[] = ['scout', 'scout', 'scout', 'scout', 'scout', 'scout', 'scout', 'runner', 'runner', 'runner', 'gold']
 
 export function Drones() {
   return (

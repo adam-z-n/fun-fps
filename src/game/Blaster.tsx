@@ -17,6 +17,7 @@ const MUZZLE_V = new Vector3(...MUZZLE)
 /** Walk up from a hit object to find whether it's a drone or a solid surface. */
 function classify(o: Object3D | null): { targetId?: number } | null {
   while (o) {
+    if (o.userData.playerPass) return null // light barriers let your own shots through
     if (o.userData.targetId !== undefined) return { targetId: o.userData.targetId }
     if (o.userData.solid) return {}
     o = o.parent
@@ -117,7 +118,7 @@ export function Blaster() {
     const playing = useGame.getState().phase === 'playing'
     st.cooldown -= delta
     if (playing && !stunned && (st.trigger || touch.fire) && st.cooldown <= 0) {
-      st.cooldown = FIRE_COOLDOWN
+      st.cooldown = world.clock < world.overchargeUntil ? FIRE_COOLDOWN / 2 : FIRE_COOLDOWN
       fire()
     }
 

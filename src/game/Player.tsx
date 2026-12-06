@@ -6,16 +6,18 @@ import { Vector3 } from 'three'
 import { useGame } from './store'
 import { touch } from './input'
 import { world as game } from './world'
+import { MODES } from './modes'
 
 export type Controls = 'forward' | 'backward' | 'left' | 'right' | 'jump'
 
 const SPEED = 7
 const JUMP = 5.5
 const EYE_HEIGHT = 0.6
-const SPAWN = { x: 0, y: 1.5, z: 27 }
 const UP = new Vector3(0, 1, 0)
 
 export function Player() {
+  // Initial spawn for the mode this physics world was mounted for (App remounts per mode).
+  const spawn = MODES[useGame.getState().mode].spawn
   const body = useRef<RapierRigidBody>(null)
   const [, getKeys] = useKeyboardControls<Controls>()
   const camera = useThree((s) => s.camera)
@@ -29,7 +31,7 @@ export function Player() {
     () =>
       useGame.subscribe((s, prev) => {
         if (s.round !== prev.round && body.current) {
-          body.current.setTranslation(SPAWN, true)
+          body.current.setTranslation(MODES[s.mode].spawn, true)
           body.current.setLinvel({ x: 0, y: 0, z: 0 }, true)
           camera.rotation.set(0, 0, 0)
         }
@@ -70,13 +72,14 @@ export function Player() {
     const t = b.translation()
     camera.position.set(t.x, t.y + EYE_HEIGHT, t.z)
     game.playerEye.copy(camera.position)
+    game.lookDir.copy(v.fwd)
   })
 
   return (
     <RigidBody
       ref={body}
       colliders={false}
-      position={[SPAWN.x, SPAWN.y, SPAWN.z]}
+      position={[spawn.x, spawn.y, spawn.z]}
       enabledRotations={[false, false, false]}
       friction={0}
       canSleep={false}

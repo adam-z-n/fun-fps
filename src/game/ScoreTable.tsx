@@ -1,7 +1,18 @@
 import type { Result } from './scores'
+import type { Mode } from './modes'
 
 /** High-score table. Accuracy is shown as a bar so careful play stands out next to raw score. */
-export function ScoreTable({ scores, highlight, limit = 10 }: { scores: Result[]; highlight?: number; limit?: number }) {
+export function ScoreTable({
+  scores,
+  highlight,
+  limit = 10,
+  mode = 'arena',
+}: {
+  scores: Result[]
+  highlight?: number
+  limit?: number
+  mode?: Mode
+}) {
   if (!scores.length) return null
   return (
     <table className="scores">
@@ -10,6 +21,7 @@ export function ScoreTable({ scores, highlight, limit = 10 }: { scores: Result[]
           <th>#</th>
           <th>Score</th>
           <th>Accuracy</th>
+          {mode === 'defense' && <th>Wave</th>}
           <th>Tags</th>
           <th className="hide-sm">Combo</th>
           <th className="hide-sm">Date</th>
@@ -26,6 +38,7 @@ export function ScoreTable({ scores, highlight, limit = 10 }: { scores: Result[]
                 <span className="pct">{r.accuracy}%</span>
               </span>
             </td>
+            {mode === 'defense' && <td className="num">{r.waves ?? 0}</td>}
             <td className="num">
               {r.hits}/{r.shots}
             </td>

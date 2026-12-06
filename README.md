@@ -1,13 +1,26 @@
 # Neon Tag
 
 A non-violent, laser-tag-themed first-person web game built with React Three Fiber.
+A non-violent laser-tag shooter with two modes and four difficulty levels (Easy to Insane).
+
+### Arena
+
 Tag hovering training drones with a light blaster before the 60-second round ends.
 
 - **Scouts** (magenta, 100) blink and lob slow light orbs. Getting tagged costs 50 points and briefly recharges your blaster.
 - **Runners** (green, 150) zip along low lanes behind cover.
 - **Gold** (300) appears now and then and leaves after 7 seconds.
 - Consecutive tags build a combo (up to x5). A miss resets it.
-- Final score = points + accuracy bonus (up to +50% at 100% accuracy). The top 10 are kept on the device.
+- Final score = points + accuracy bonus (up to +50% at 100% accuracy). The top 10 for each mode and difficulty are kept on the device.
+
+### Core Defense
+
+Drones pour in from four gates in waves and drain the core's light once they latch on. The game ends when the core runs out.
+
+- **Chargers** (100) fly straight at the core, **shielders** (200) need two tags, **swarms** (50) come in fours, and **scouts** (150) circle and shoot at you.
+- Clearing a wave earns a wave bonus. Then a 15-second build phase lets you spend energy: **light barrier** (tags drones that fly through it; your own shots pass through), **tag pylon** (auto-tags nearby drones), **overcharge** (double fire rate), **core repair**.
+- **Core pulse** (Q / PULSE button): once per wave, it clears every drone near the core.
+- Desktop: **1–4** buy, **Enter** starts the next wave early.
 
 ## Run
 
@@ -49,6 +62,8 @@ Controls: **WASD** move · **mouse** aim · **click** fire (hold for rapid) · *
 | `src/game/scores.ts`, `ScoreTable.tsx` | Accuracy bonus, local high scores |
 | `src/game/world.ts` | Per-frame shared state (player position, solids, game clock) |
 | `src/game/BlasterModel.tsx` | Low-poly blaster built from primitives |
+| `src/game/modes.ts`, `difficulty.ts` | Mode and difficulty definitions |
+| `src/game/defense/` | Core Defense: level, wave director and drones, deployables, HUD, shop config |
 | `src/game/audio.ts` | Synthesized zap and tag sounds (Web Audio, no files) |
 
 ## Performance rule
