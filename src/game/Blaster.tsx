@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector2, Vector3, type Object3D } from 'three'
-import { CYAN } from './colors'
-import { playTag, playZap } from './audio'
-import { targetHandlers, useGame } from './store'
+import { COMBO_COLORS, CYAN, RED } from './colors'
+import { playTag, playGold, playZap } from './audio'
+import { multiplierFor, targetHandlers, useGame } from './store'
 import { touch } from './input'
+import { world } from './world'
+import { BlasterModel, MUZZLE } from './BlasterModel'
 
-const FIRE_COOLDOWN = 0.14
-const RANGE = 60
+const FIRE_COOLDOWN = 0.16
+const RANGE = 80
 const POOL = 8
 const CENTER = new Vector2(0, 0)
-const MUZZLE = new Vector3(0, 0.035, -0.42)
+const MUZZLE_V = new Vector3(...MUZZLE)
 
 /** Walk up from a hit object to find whether it's a drone or a solid surface. */
-function classify(o: Object3D | null): { targetId?: number; solid: boolean } | null {
+function classify(o: Object3D | null): { targetId?: number } | null {
   while (o) {
-    if (o.userData.targetId !== undefined) return { targetId: o.userData.targetId, solid: true }
-    if (o.userData.solid) return { solid: true }
+    if (o.userData.targetId !== undefined) return { targetId: o.userData.targetId }
+    if (o.userData.solid) return {}
     o = o.parent
   }
   return null
@@ -26,10 +28,10 @@ export function Blaster() {
   const camera = useThree((s) => s.camera)
   const scene = useThree((s) => s.scene)
   const gun = useRef<Group>(null)
+  const strip = useRef<MeshBasicMaterial | null>(null)
   const beams = useRef<(Mesh | null)[]>([])
   const sparks = useRef<(Mesh | null)[]>([])
-  const life = useRef(new Float32Array(POOL)).current
-  const st = useRef({ trigger: false, cooldown: 0, recoil: 0, next: 0 }).current
+  const st = useMemo(() => ({ trigger: false, cooldown: 0, recoil: 0, next: 0, life: new Float32Array(POOL) }), [])
   const raycaster = useMemo(() => new Raycaster(), [])
   const tmp = useMemo(() => ({ end: new Vector3(), start: new Vector3() }), [])
 
@@ -67,9 +69,13 @@ export function Blaster() {
 
     game.registerShot()
     playZap()
-    if (targetId !== undefined && targetHandlers.get(targetId)?.()) {
-      game.registerHit()
-      playTag()
+    const tag = targetId !== undefined ? targetHandlers.get(targetId)?.() : null
+    if (tag) {
+      const mult = game.registerHit(tag.points, tag.kind)
+      if (tag.kind === 'gold') playGold()
+      else playTag(mult)
+    } else {
+      game.registerMiss()
     }
 
     // Draw the beam from the muzzle to the impact point.
@@ -79,12 +85,12 @@ export function Blaster() {
     const spark = sparks.current[i]
     if (beam && spark && gun.current) {
       gun.current.updateMatrixWorld()
-      gun.current.localToWorld(tmp.start.copy(MUZZLE))
+      gun.current.localToWorld(tmp.start.copy(MUZZLE_V))
       beam.position.lerpVectors(tmp.start, tmp.end, 0.5)
       beam.lookAt(tmp.end)
       beam.scale.set(1, 1, tmp.start.distanceTo(tmp.end))
       spark.position.copy(tmp.end)
-      life[i] = 1
+      st.life[i] = 1
     }
     st.recoil = 1
   }
@@ -99,48 +105,38 @@ export function Blaster() {
     g.quaternion.copy(camera.quaternion)
     g.translateX(0.2)
     g.translateY(-0.17)
-    g.translateZ(-0.42 + st.recoil * 0.05)
+    g.translateZ(-0.4 + st.recoil * 0.05)
     g.rotateX(st.recoil * 0.08)
+
+    // Strip colour: red while recharging after being tagged, else the combo colour.
+    const stunned = world.clock < world.stunnedUntil
+    if (strip.current) {
+      strip.current.color.copy(stunned ? RED : COMBO_COLORS[multiplierFor(useGame.getState().combo)])
+    }
 
     const playing = useGame.getState().phase === 'playing'
     st.cooldown -= delta
-    if (playing && (st.trigger || touch.fire) && st.cooldown <= 0) {
+    if (playing && !stunned && (st.trigger || touch.fire) && st.cooldown <= 0) {
       st.cooldown = FIRE_COOLDOWN
       fire()
     }
 
     for (let i = 0; i < POOL; i++) {
-      life[i] = Math.max(0, life[i] - delta * 5)
+      st.life[i] = Math.max(0, st.life[i] - delta * 5)
       const beam = beams.current[i]
       const spark = sparks.current[i]
       if (!beam || !spark) continue
-      beam.visible = spark.visible = life[i] > 0
-      ;(beam.material as MeshBasicMaterial).opacity = life[i]
-      ;(spark.material as MeshBasicMaterial).opacity = life[i]
-      spark.scale.setScalar(0.5 + (1 - life[i]) * 1.5)
+      beam.visible = spark.visible = st.life[i] > 0
+      ;(beam.material as MeshBasicMaterial).opacity = st.life[i]
+      ;(spark.material as MeshBasicMaterial).opacity = st.life[i]
+      spark.scale.setScalar(0.5 + (1 - st.life[i]) * 1.5)
     }
   })
 
   return (
     <>
-      {/* The blaster: a chunky toy-like body with a glowing strip */}
       <group ref={gun} scale={0.55}>
-        <mesh>
-          <boxGeometry args={[0.1, 0.12, 0.5]} />
-          <meshStandardMaterial color="#e8e8f5" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, -0.1, 0.12]} rotation-x={0.3}>
-          <boxGeometry args={[0.07, 0.16, 0.08]} />
-          <meshStandardMaterial color="#2a2550" />
-        </mesh>
-        <mesh position={MUZZLE.toArray()} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.025, 0.035, 0.12, 12]} />
-          <meshBasicMaterial color={CYAN} toneMapped={false} />
-        </mesh>
-        <mesh position={[0.051, 0.02, -0.02]}>
-          <boxGeometry args={[0.005, 0.02, 0.36]} />
-          <meshBasicMaterial color={CYAN} toneMapped={false} />
-        </mesh>
+        <BlasterModel strip={(m) => void (strip.current = m)} />
       </group>
 
       {Array.from({ length: POOL }, (_, i) => (

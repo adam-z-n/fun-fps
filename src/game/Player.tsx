@@ -5,13 +5,14 @@ import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@re
 import { Vector3 } from 'three'
 import { useGame } from './store'
 import { touch } from './input'
+import { world as game } from './world'
 
 export type Controls = 'forward' | 'backward' | 'left' | 'right' | 'jump'
 
 const SPEED = 7
 const JUMP = 5.5
 const EYE_HEIGHT = 0.6
-const SPAWN = { x: 0, y: 1.5, z: 15 }
+const SPAWN = { x: 0, y: 1.5, z: 27 }
 const UP = new Vector3(0, 1, 0)
 
 export function Player() {
@@ -68,6 +69,7 @@ export function Player() {
 
     const t = b.translation()
     camera.position.set(t.x, t.y + EYE_HEIGHT, t.z)
+    game.playerEye.copy(camera.position)
   })
 
   return (

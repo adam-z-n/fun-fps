@@ -1,11 +1,60 @@
-import { lockPointer, useGame } from './store'
+import { lockPointer, multiplierFor, useGame } from './store'
 import { isTouch } from './input'
 import { unlockAudio } from './audio'
 import { TouchControls } from './TouchControls'
+import { ScoreTable } from './ScoreTable'
+import { rating } from './scores'
+
+function Results() {
+  const r = useGame((s) => s.lastResult)
+  const scores = useGame((s) => s.highScores)
+  if (!r) return null
+  const rank = scores.findIndex((x) => x.id === r.id)
+  return (
+    <>
+      <h1>ROUND OVER</h1>
+      {rank === 0 && scores.length > 1 && <div className="badge">New high score!</div>}
+      <div className="results">
+        <div>
+          <label>Final score</label>
+          <strong className="big">{r.score.toLocaleString()}</strong>
+        </div>
+        <div>
+          <label>Accuracy</label>
+          <strong>{r.accuracy}%</strong>
+          <small>{rating(r.accuracy)}</small>
+        </div>
+        <div>
+          <label>Drones tagged</label>
+          <strong>
+            {r.hits}
+            <small> / {r.shots} shots</small>
+          </strong>
+        </div>
+      </div>
+      <p className="breakdown">
+        {r.points.toLocaleString()} points + <b>{r.bonus.toLocaleString()} accuracy bonus</b> · best combo {r.bestCombo}
+        {r.tagged > 0 && ` · tagged ${r.tagged}×`}
+      </p>
+      <ScoreTable scores={scores} highlight={r.id} limit={5} />
+    </>
+  )
+}
 
 export function Hud() {
-  const { phase, score, timeLeft, shots, hits, hitTick, start } = useGame()
-  const accuracy = shots ? Math.round((hits / shots) * 100) : 0
+  const phase = useGame((s) => s.phase)
+  const points = useGame((s) => s.points)
+  const timeLeft = useGame((s) => s.timeLeft)
+  const shots = useGame((s) => s.shots)
+  const hits = useGame((s) => s.hits)
+  const combo = useGame((s) => s.combo)
+  const hitTick = useGame((s) => s.hitTick)
+  const taggedTick = useGame((s) => s.taggedTick)
+  const popups = useGame((s) => s.popups)
+  const scores = useGame((s) => s.highScores)
+  const start = useGame((s) => s.start)
+  const accuracy = shots ? Math.round((hits / shots) * 100) : 100
+  const mult = multiplierFor(combo)
 
   const begin = () => {
     unlockAudio()
@@ -19,20 +68,33 @@ export function Hud() {
         <strong>Turn your phone sideways</strong>
         <span>Neon Tag plays in landscape.</span>
       </div>
+
       {phase === 'playing' && (
         <>
           {isTouch && <TouchControls />}
+          {taggedTick > 0 && <div key={taggedTick} className="tagged-flash" />}
           <div className="crosshair">
             <span key={hitTick} className={hitTick ? 'hitmarker' : ''} />
           </div>
+          <div className="popups">
+            {popups.map((p) => (
+              <div key={p.id} className={`popup ${p.kind}`}>
+                {p.text}
+              </div>
+            ))}
+          </div>
           <div className="stats">
             <div>
-              <label>Tags</label>
-              <strong>{hits}</strong>
-            </div>
-            <div>
               <label>Score</label>
-              <strong>{score}</strong>
+              <strong>{points.toLocaleString()}</strong>
+            </div>
+            <div className={`combo m${mult}`}>
+              <label>Combo</label>
+              <strong>x{mult}</strong>
+            </div>
+            <div className={accuracy < 40 ? 'warn' : ''}>
+              <label>Accuracy</label>
+              <strong>{accuracy}%</strong>
             </div>
             <div className={timeLeft <= 10 ? 'warn' : ''}>
               <label>Time</label>
@@ -45,23 +107,31 @@ export function Hud() {
       {phase === 'menu' && (
         <div className="overlay">
           <h1>NEON TAG</h1>
-          <p>Tag as many training drones as you can in 60 seconds.</p>
+          <p>Tag training drones for 60 seconds. Missed shots break your combo, and accuracy adds a bonus of up to +50%.</p>
+          <ul className="legend">
+            <li><i className="dot scout" /> Scout 100: shoots light orbs, so dodge them</li>
+            <li><i className="dot runner" /> Runner 150: fast, low, hides behind cover</li>
+            <li><i className="dot gold" /> Gold 300: rare, leaves after 7 s</li>
+          </ul>
           {isTouch ? (
-            <ul>
+            <ul className="keys">
               <li><kbd>Left thumb</kbd> move</li>
               <li><kbd>Right thumb</kbd> drag to aim</li>
               <li><kbd>FIRE</kbd> hold to fire, drag to aim</li>
             </ul>
           ) : (
-            <ul>
-              <li><kbd>W A S D</kbd> move</li>
-              <li><kbd>Mouse</kbd> aim</li>
-              <li><kbd>Click</kbd> fire (hold for rapid)</li>
-              <li><kbd>Space</kbd> jump</li>
-              <li><kbd>Esc</kbd> pause</li>
+            <ul className="keys">
+              <li><kbd>W A S D</kbd> move · <kbd>Mouse</kbd> aim</li>
+              <li><kbd>Click</kbd> fire · <kbd>Space</kbd> jump · <kbd>Esc</kbd> pause</li>
             </ul>
           )}
           <button onClick={begin}>Enter the arena</button>
+          {scores.length > 0 && (
+            <>
+              <h2>High scores</h2>
+              <ScoreTable scores={scores} limit={5} />
+            </>
+          )}
         </div>
       )}
 
@@ -74,12 +144,7 @@ export function Hud() {
 
       {phase === 'over' && (
         <div className="overlay">
-          <h1>ROUND OVER</h1>
-          <div className="results">
-            <div><label>Score</label><strong>{score}</strong></div>
-            <div><label>Drones tagged</label><strong>{hits}</strong></div>
-            <div><label>Accuracy</label><strong>{accuracy}%</strong></div>
-          </div>
+          <Results />
           <button onClick={begin}>Play again</button>
         </div>
       )}

@@ -3,6 +3,12 @@
 A non-violent, laser-tag-themed first-person web game built with React Three Fiber.
 Tag hovering training drones with a light blaster before the 60-second round ends.
 
+- **Scouts** (magenta, 100) blink and lob slow light orbs. Getting tagged costs 50 points and briefly recharges your blaster.
+- **Runners** (green, 150) zip along low lanes behind cover.
+- **Gold** (300) appears now and then and leaves after 7 seconds.
+- Consecutive tags build a combo (up to x5). A miss resets it.
+- Final score = points + accuracy bonus (up to +50% at 100% accuracy). The top 10 are kept on the device.
+
 ## Run
 
 ```bash
@@ -38,7 +44,11 @@ Controls: **WASD** move · **mouse** aim · **click** fire (hold for rapid) · *
 | `src/game/Drones.tsx` | Hovering target drones: tag, power down, respawn |
 | `src/game/Arena.tsx` | Floor, walls and neon cover blocks |
 | `src/game/RoundTimer.tsx` | Round countdown |
-| `src/game/Hud.tsx` | Crosshair, score, menus |
+| `src/game/Hud.tsx` | Crosshair, score, combo, popups, menus |
+| `src/game/Projectiles.tsx` | Drone light orbs and player-tagged logic |
+| `src/game/scores.ts`, `ScoreTable.tsx` | Accuracy bonus, local high scores |
+| `src/game/world.ts` | Per-frame shared state (player position, solids, game clock) |
+| `src/game/BlasterModel.tsx` | Low-poly blaster built from primitives |
 | `src/game/audio.ts` | Synthesized zap and tag sounds (Web Audio, no files) |
 
 ## Performance rule

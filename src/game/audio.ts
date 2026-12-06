@@ -23,10 +23,26 @@ export function unlockAudio() {
 }
 
 export function playZap() {
-  tone('sawtooth', 1600, 180, 0.12, 0.06)
+  tone('sawtooth', 1600, 180, 0.12, 0.05)
 }
 
-export function playTag() {
-  tone('sine', 880, 880, 0.08, 0.12)
-  tone('sine', 1320, 1320, 0.14, 0.12, 0.07)
+/** Two-note chime; climbs in pitch with the combo multiplier. */
+export function playTag(multiplier = 1) {
+  const base = 660 * Math.pow(1.12, multiplier - 1)
+  tone('sine', base, base, 0.08, 0.12)
+  tone('sine', base * 1.5, base * 1.5, 0.14, 0.12, 0.07)
+}
+
+export function playGold() {
+  ;[880, 1100, 1320, 1760].forEach((f, i) => tone('triangle', f, f, 0.12, 0.1, i * 0.06))
+}
+
+/** Drone launching an orb: soft low "bloop". */
+export function playOrb() {
+  tone('sine', 320, 520, 0.18, 0.05)
+}
+
+/** Player tagged: descending buzz. */
+export function playTagged() {
+  tone('square', 440, 110, 0.35, 0.06)
 }

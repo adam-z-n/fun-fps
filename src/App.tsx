@@ -8,6 +8,8 @@ import { Player, type Controls } from './game/Player'
 import { Drones } from './game/Drones'
 import { Blaster } from './game/Blaster'
 import { RoundTimer } from './game/RoundTimer'
+import { Projectiles } from './game/Projectiles'
+import { DevHooks } from './game/DevHooks'
 import { Hud } from './game/Hud'
 import { useGame } from './game/store'
 import { isTouch } from './game/input'
@@ -43,14 +45,17 @@ export default function App() {
 
   return (
     <KeyboardControls map={keyMap}>
-      <Canvas camera={{ fov: 75, near: 0.05, far: 200 }} dpr={[1, isTouch ? 1.5 : 2]}>
+      <Canvas camera={{ fov: 75, near: 0.05, far: 150 }} dpr={[1, isTouch ? 1.5 : 2]}>
         <color attach="background" args={['#05040c']} />
-        <fog attach="fog" args={['#05040c', 18, 60]} />
+        <fog attach="fog" args={['#05040c', 25, 85]} />
         <ambientLight intensity={0.35} />
         <hemisphereLight args={['#6a5cff', '#05040c', 0.6]} />
-        <pointLight position={[0, 6, 0]} intensity={40} color="#7b5cff" />
-        <pointLight position={[-14, 4, -14]} intensity={30} color="#22e6ff" />
-        <pointLight position={[14, 4, 14]} intensity={30} color="#ff2bd6" />
+        <pointLight position={[0, 7, 0]} intensity={70} color="#7b5cff" />
+        <pointLight position={[-22, 5, -20]} intensity={50} color="#22e6ff" />
+        <pointLight position={[22, 5, -20]} intensity={50} color="#ff2bd6" />
+        <pointLight position={[-22, 5, 20]} intensity={50} color="#ff2bd6" />
+        <pointLight position={[22, 5, 20]} intensity={50} color="#22e6ff" />
+        <pointLight position={[0, 5, 29]} intensity={30} color="#22e6ff" />
 
         <Suspense fallback={null}>
           <Physics paused={phase !== 'playing'}>
@@ -59,6 +64,8 @@ export default function App() {
           </Physics>
           <Drones />
           <Blaster />
+          <Projectiles />
+          {import.meta.env.DEV && <DevHooks />}
           <RoundTimer />
         </Suspense>
 
