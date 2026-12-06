@@ -4,6 +4,7 @@ import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector2, Vector3, type Objec
 import { CYAN } from './colors'
 import { playTag, playZap } from './audio'
 import { targetHandlers, useGame } from './store'
+import { touch } from './input'
 
 const FIRE_COOLDOWN = 0.14
 const RANGE = 60
@@ -103,7 +104,7 @@ export function Blaster() {
 
     const playing = useGame.getState().phase === 'playing'
     st.cooldown -= delta
-    if (playing && st.trigger && st.cooldown <= 0) {
+    if (playing && (st.trigger || touch.fire) && st.cooldown <= 0) {
       st.cooldown = FIRE_COOLDOWN
       fire()
     }

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isTouch, resetTouch } from './input'
 
 export const ROUND_SECONDS = 60
 
@@ -42,12 +43,16 @@ export const useGame = create<GameState>((set, get) => ({
       timeLeft: ROUND_SECONDS,
     })),
   pause: () => {
+    resetTouch()
     if (get().phase === 'playing') set({ phase: 'paused' })
   },
   resume: () => {
     if (get().phase === 'paused') set({ phase: 'playing' })
   },
-  end: () => set({ phase: 'over' }),
+  end: () => {
+    resetTouch()
+    set({ phase: 'over' })
+  },
   registerShot: () => set((s) => ({ shots: s.shots + 1 })),
   registerHit: () =>
     set((s) => ({ hits: s.hits + 1, score: s.score + 100, hitTick: s.hitTick + 1 })),
@@ -57,7 +62,12 @@ export const useGame = create<GameState>((set, get) => ({
 /** Drones register a handler here; the blaster calls it on a hit. Returns true if the tag counted. */
 export const targetHandlers = new Map<number, () => boolean>()
 
+/** Desktop: grab the mouse. Touch devices have no pointer lock, so just resume. */
 export function lockPointer() {
+  if (isTouch) {
+    useGame.getState().resume()
+    return
+  }
   const canvas = document.querySelector('canvas')
   // Browsers refuse a re-lock right after Esc; the user can just click again.
   canvas?.requestPointerLock()?.catch?.(() => {})

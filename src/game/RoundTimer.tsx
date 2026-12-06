@@ -19,7 +19,7 @@ export function RoundTimer() {
     if (left !== game.timeLeft) game.setTimeLeft(left)
     if (left === 0) {
       game.end()
-      document.exitPointerLock()
+      if (document.pointerLockElement) document.exitPointerLock()
     }
   })
   return null

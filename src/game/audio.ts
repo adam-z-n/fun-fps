@@ -17,6 +17,11 @@ function tone(type: OscillatorType, from: number, to: number, dur: number, vol: 
   osc.stop(t + dur)
 }
 
+/** Call from a tap/click: mobile browsers only allow audio after a user gesture. */
+export function unlockAudio() {
+  ac().resume().catch(() => {})
+}
+
 export function playZap() {
   tone('sawtooth', 1600, 180, 0.12, 0.06)
 }

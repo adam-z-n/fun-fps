@@ -4,6 +4,7 @@ import { useKeyboardControls } from '@react-three/drei'
 import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { Vector3 } from 'three'
 import { useGame } from './store'
+import { touch } from './input'
 
 export type Controls = 'forward' | 'backward' | 'left' | 'right' | 'jump'
 
@@ -47,14 +48,16 @@ export function Player() {
     v.side.crossVectors(v.fwd, UP)
     v.dir
       .set(0, 0, 0)
-      .addScaledVector(v.fwd, Number(forward) - Number(backward))
-      .addScaledVector(v.side, Number(right) - Number(left))
-    if (v.dir.lengthSq() > 0) v.dir.normalize().multiplyScalar(SPEED)
+      .addScaledVector(v.fwd, Number(forward) - Number(backward) + touch.move.y)
+      .addScaledVector(v.side, Number(right) - Number(left) + touch.move.x)
+    // Clamp to full speed but keep analog joystick values (half push = half speed).
+    const len = v.dir.length()
+    if (len > 0) v.dir.multiplyScalar(SPEED / Math.max(1, len))
     if (!playing) v.dir.set(0, 0, 0)
 
     const vel = b.linvel()
     let vy = vel.y
-    if (playing && jump) {
+    if (playing && (jump || touch.jump)) {
       // Grounded if a short ray down from the capsule centre hits something.
       const t = b.translation()
       const ray = new rapier.Ray(t, { x: 0, y: -1, z: 0 })

@@ -10,6 +10,9 @@ import { Blaster } from './game/Blaster'
 import { RoundTimer } from './game/RoundTimer'
 import { Hud } from './game/Hud'
 import { useGame } from './game/store'
+import { isTouch } from './game/input'
+import { TouchLook } from './game/TouchLook'
+import { useEffect } from 'react'
 
 const keyMap: { name: Controls; keys: string[] }[] = [
   { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
@@ -24,9 +27,23 @@ export default function App() {
   const pause = useGame((s) => s.pause)
   const resume = useGame((s) => s.resume)
 
+  // Pause when the tab/app is backgrounded (pointer lock covers this on desktop).
+  useEffect(() => {
+    const onHide = () => document.hidden && pause()
+    document.addEventListener('visibilitychange', onHide)
+    // Also pause if a phone is turned to portrait mid-round (the "rotate" screen covers the game).
+    const portrait = window.matchMedia('(pointer: coarse) and (orientation: portrait)')
+    const onRotate = () => portrait.matches && pause()
+    portrait.addEventListener('change', onRotate)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      portrait.removeEventListener('change', onRotate)
+    }
+  }, [pause])
+
   return (
     <KeyboardControls map={keyMap}>
-      <Canvas camera={{ fov: 75, near: 0.05, far: 200 }} dpr={[1, 2]}>
+      <Canvas camera={{ fov: 75, near: 0.05, far: 200 }} dpr={[1, isTouch ? 1.5 : 2]}>
         <color attach="background" args={['#05040c']} />
         <fog attach="fog" args={['#05040c', 18, 60]} />
         <ambientLight intensity={0.35} />
@@ -44,6 +61,8 @@ export default function App() {
           <Blaster />
           <RoundTimer />
         </Suspense>
+
+        {isTouch && <TouchLook />}
 
         {/* Locking is started from HUD buttons; the selector just stops drei auto-locking on any click. */}
         <PointerLockControls selector="#no-auto-lock" onLock={resume} onUnlock={pause} />
