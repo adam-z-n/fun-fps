@@ -11,6 +11,7 @@ import {
   PULSE_RADIUS,
   PYLON_CHARGES,
   SHOP,
+  isUnlocked,
   repairCost,
   type ShopItem,
 } from './defense/config'
@@ -18,8 +19,9 @@ import {
 export const ROUND_SECONDS = 60
 
 export type Phase = 'menu' | 'playing' | 'paused' | 'over'
-export type DroneKind = 'scout' | 'runner' | 'gold' | 'charger' | 'shielder' | 'swarm'
+export type DroneKind = 'scout' | 'runner' | 'gold' | 'charger' | 'shielder' | 'swarm' | 'boss' | 'turret'
 export type Popup = { id: number; text: string; kind: 'hit' | 'gold' | 'tagged' | 'combo' | 'info' }
+export type BossInfo = { name: string; left: number; total: number }
 export type WaveState = 'incoming' | 'active' | 'build'
 export type Deployable = {
   id: number
@@ -39,6 +41,7 @@ type DefenseState = {
   wave: number
   waveState: WaveState
   waveGates: number[]
+  bossWave: boolean
   /** Whole seconds left in the incoming/build phase. */
   countdown: number
   /** Whole-number core charge for the HUD (world.core is the precise value). */
@@ -57,6 +60,7 @@ const freshDefense = (): DefenseState => ({
   wave: 0,
   waveState: 'incoming',
   waveGates: [],
+  bossWave: false,
   countdown: 0,
   coreHealth: 100,
   energy: 0,
@@ -87,6 +91,9 @@ type GameState = DefenseState & {
   hitTick: number
   taggedTick: number
   popups: Popup[]
+  /** Boss health bar (weak spots left), or null when no boss is up. */
+  boss: BossInfo | null
+  setBoss: (b: BossInfo | null) => void
   lastResult: Result | null
   highScores: Result[]
   start: () => void
@@ -144,6 +151,8 @@ export const useGame = create<GameState>((set, get) => {
     hitTick: 0,
     taggedTick: 0,
     popups: [],
+    boss: null,
+    setBoss: (boss) => set({ boss }),
     lastResult: null,
     highScores: loadScores(),
     popup,
@@ -164,6 +173,7 @@ export const useGame = create<GameState>((set, get) => {
         tagged: 0,
         timeLeft: ROUND_SECONDS,
         popups: [],
+        boss: null,
         lastResult: null,
       }))
     },
@@ -243,6 +253,7 @@ export const useGame = create<GameState>((set, get) => {
       if (s.mode !== 'defense' || s.phase !== 'playing' || s.waveState !== 'build') return false
       const cost = item === 'repair' ? repairCost(s.repairsBought) : SHOP.find((i) => i.id === item)!.cost
       const name = SHOP.find((i) => i.id === item)!.name
+      if (!isUnlocked(item, s.wavesCleared)) return false
       if (s.energy < cost) {
         popup('Not enough energy', 'tagged')
         return false

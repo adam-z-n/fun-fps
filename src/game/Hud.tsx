@@ -177,6 +177,7 @@ export function Hud() {
             )}
           </div>
           {mode === 'defense' && <DefenseHud />}
+          <BossBar solo={mode !== 'defense'} />
         </>
       )}
 
@@ -195,12 +196,13 @@ export function Hud() {
             </>
           ) : (
             <>
-              <p>Drones pour in from the gates and drain the core's light. Tag them before they latch on. Between waves, spend energy on upgrades.</p>
+              <p>Drones pour in from the gates and drain the core's light. Tag them before they latch on. Between waves, spend energy on upgrades; a new one unlocks after each of the first four waves.</p>
               <ul className="legend">
                 <li><i className="dot runner-o" /> Charger 100: flies straight at the core</li>
                 <li><i className="dot shielder" /> Shielder 200: bubble pops on the first tag</li>
                 <li><i className="dot runner" /> Swarm 50: small, fast, come in fours</li>
                 <li><i className="dot scout" /> Scout 150: circles and shoots at you</li>
+                <li><i className="dot gold" /> Carrier boss every 5th wave: tag its spinning weak spots</li>
               </ul>
             </>
           )}
@@ -238,6 +240,23 @@ export function Hud() {
           <button onClick={begin}>Play again</button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Weak spots left on the current boss. */
+function BossBar({ solo }: { solo: boolean }) {
+  const boss = useGame((s) => s.boss)
+  if (!boss) return null
+  return (
+    <div className={`boss-bar${solo ? ' solo' : ''}`}>
+      <b>{boss.name}</b>
+      <span className="pips">
+        {Array.from({ length: boss.total }, (_, i) => (
+          <i key={i} className={i < boss.left ? 'on' : ''} />
+        ))}
+      </span>
+      <small>{boss.left > 0 ? 'Tag the weak spots' : ''}</small>
     </div>
   )
 }

@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Vector3, type Color, type Group, type Mesh, type MeshStandardMaterial } from 'three'
-import { CYAN, LIME, MAGENTA, ORANGE, WHITE_HOT } from '../colors'
+import { CYAN, GOLD, LIME, MAGENTA, ORANGE, WHITE_HOT } from '../colors'
+import { BossDrone, activateBoss, newBoss, resetBoss } from '../BossDrone'
 import { targetHandlers, useGame, type TagResult } from '../store'
 import { canSeePlayer, world, type LiveDrone } from '../world'
 import {
   BUILD_SECONDS,
+  CARRIER_ORBIT,
+  CARRIER_Y,
+  carrierNodes,
   CORE_POS,
   DEFENSE_DRONES,
   GATES,
   INCOMING_SECONDS,
   LATCH_RADIUS,
+  newlyUnlocked,
   planWave,
   waveBonus,
   type DefenseKind,
@@ -22,6 +27,8 @@ const ID_BASE = 1000 // keeps target ids clear of the arena drones
 const FLASH_FOR = 0.15
 const SCOUT_RANGE = 40
 const SCOUT_RING = 19
+const CARRIER_ID = 2000
+const CARRIER_SPEED = 3.5
 
 const COLORS: Record<DefenseKind, Color> = { charger: ORANGE, shielder: CYAN, swarm: LIME, scout: MAGENTA }
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -77,12 +84,17 @@ export function DefenseDrones() {
     phaseEndsAt: 0,
     waveStart: 0,
     queue: [] as Spawn[],
+    bossPlanned: false,
+    carrierAngle: 0,
+    nextRelease: 0,
+    gatePos: new Vector3(),
     lastCountdown: -1,
     lastCore: -1,
     tmp: new Vector3(),
     aim: new Vector3(),
     target: new Vector3(),
   }).current
+  const carrier = useMemo(newBoss, [])
 
   // Tag handlers, one per pool slot.
   useEffect(() => {
@@ -103,20 +115,26 @@ export function DefenseDrones() {
   }, [slots])
 
   function spawn(sp: Spawn) {
+    const g = GATES[sp.gate]
+    dir.gatePos.set(g.x * 1.06, g.y + rand(-0.5, 1.5), g.z * 1.06)
+    launch(sp.kind, dir.gatePos)
+  }
+
+  /** Launch a drone from `from` (a gate, or the Carrier). */
+  function launch(kind: DefenseKind, from: Vector3) {
     const s = slots.find((x) => !x.alive && world.clock - x.goneAt > 0.6)
     if (!s) return
-    const g = GATES[sp.gate]
     s.alive = true
-    s.kind = sp.kind
+    s.kind = kind
     s.tagged = false
     s.latched = false
-    s.shield = sp.kind === 'shielder'
+    s.shield = kind === 'shielder'
     s.spawnAt = world.clock
     s.phase = Math.random() * 10
-    s.speed = DEFENSE_DRONES[sp.kind].speed * world.diff.speed * rand(0.9, 1.1)
-    s.from.set(g.x * 1.06, g.y + rand(-0.5, 1.5), g.z * 1.06)
+    s.speed = DEFENSE_DRONES[kind].speed * world.diff.speed * rand(0.9, 1.1)
+    s.from.copy(from)
     s.pos.copy(s.from)
-    s.orbitAngle = Math.atan2(g.x, g.z)
+    s.orbitAngle = Math.atan2(from.x, from.z)
     // Latch onto the side of the core facing its gate (spread a little).
     s.latchAngle = s.orbitAngle + rand(-0.8, 0.8)
     s.nextFire = world.clock + world.diff.grace + rand(1, 3) * world.diff.fireEvery
@@ -136,6 +154,23 @@ export function DefenseDrones() {
     [slots],
   )
 
+  /** Carrier: flies in from its gate to a high orbit round the core and drops swarm packs. */
+  function moveCarrier(t: number, dt: number) {
+    dir.target.set(Math.sin(dir.carrierAngle) * CARRIER_ORBIT, CARRIER_Y, Math.cos(dir.carrierAngle) * CARRIER_ORBIT)
+    const d = dir.tmp.subVectors(dir.target, carrier.pos)
+    const dist = d.length()
+    if (dist > 0.5) carrier.pos.addScaledVector(d.normalize(), Math.min(dist, CARRIER_SPEED * world.diff.speed * dt))
+    else dir.carrierAngle += dt * 0.12 * world.diff.speed
+    if (t >= dir.nextRelease) {
+      dir.nextRelease = t + 5 + 4 * world.diff.fireEvery
+      for (let k = 0; k < 4; k++) {
+        dir.aim.copy(carrier.pos).add(dir.tmp.set(rand(-1, 1), -1.5, rand(-1, 1)))
+        launch('swarm', dir.aim)
+      }
+    }
+  }
+  const dt0 = (delta: number) => Math.min(delta, 0.1)
+
   useFrame((_, delta) => {
     const game = useGame.getState()
     const t = world.clock
@@ -145,14 +180,16 @@ export function DefenseDrones() {
       dir.round = game.round
       slots.forEach((s) => Object.assign(s, { alive: false, goneAt: -10 }))
       dir.queue = []
+      resetBoss(carrier)
       dir.lastCountdown = dir.lastCore = -1
       world.gates = [0, 0, 0, 0]
       world.core = 100
       dir.phaseEndsAt = t + INCOMING_SECONDS
       const plan = planWave(1)
       dir.queue = plan.spawns
+      dir.bossPlanned = plan.boss
       plan.gates.forEach((g) => (world.gates[g] = 0.5))
-      game.patchDefense({ wave: 1, waveState: 'incoming', waveGates: plan.gates })
+      game.patchDefense({ wave: 1, waveState: 'incoming', waveGates: plan.gates, bossWave: plan.boss })
     }
     const playing = game.phase === 'playing'
     const dt = playing ? Math.min(delta, 0.1) : 0
@@ -163,10 +200,19 @@ export function DefenseDrones() {
         dir.waveStart = t
         game.waveGates.forEach((g) => (world.gates[g] = 1))
         if (game.overchargePending) world.overchargeUntil = t + 15
+        if (dir.bossPlanned) {
+          const g = GATES[game.waveGates[0]]
+          dir.gatePos.set(g.x * 1.1, CARRIER_Y, g.z * 1.1)
+          dir.carrierAngle = Math.atan2(g.x, g.z)
+          dir.nextRelease = t + 6
+          activateBoss(carrier, 'Carrier', carrierNodes(game.wave), dir.gatePos)
+          game.popup('Boss incoming!', 'tagged')
+        }
         game.patchDefense({ waveState: 'active', pulseReady: true, overchargePending: false })
       } else if (game.waveState === 'active') {
         while (dir.queue.length && t - dir.waveStart >= dir.queue[0].at) spawn(dir.queue.shift()!)
-        if (!dir.queue.length && !slots.some((s) => s.alive)) {
+        if (carrier.alive) moveCarrier(t, dt0(delta))
+        if (!dir.queue.length && !carrier.alive && !slots.some((s) => s.alive)) {
           // Wave cleared.
           const bonus = waveBonus(game.wave)
           world.gates = [0, 0, 0, 0]
@@ -182,14 +228,16 @@ export function DefenseDrones() {
               .filter((d) => d.wavesLeft > 0),
           })
           game.popup(`Wave ${game.wave} cleared +${bonus}`, 'gold')
+          for (const item of newlyUnlocked(game.wave)) game.popup(`New upgrade: ${item.name}`, 'combo')
         }
       } else if (game.waveState === 'build' && (t >= dir.phaseEndsAt || game.skipBuild)) {
         const n = game.wave + 1
         const plan = planWave(n)
         dir.queue = plan.spawns
-        dir.phaseEndsAt = t + INCOMING_SECONDS
+        dir.bossPlanned = plan.boss
+        dir.phaseEndsAt = t + INCOMING_SECONDS + (plan.boss ? 2 : 0)
         plan.gates.forEach((g) => (world.gates[g] = 0.5))
-        game.patchDefense({ wave: n, waveState: 'incoming', waveGates: plan.gates, skipBuild: false })
+        game.patchDefense({ wave: n, waveState: 'incoming', waveGates: plan.gates, skipBuild: false, bossWave: plan.boss })
       }
       const cd = game.waveState === 'active' ? 0 : Math.max(0, Math.ceil(dir.phaseEndsAt - t))
       if (cd !== dir.lastCountdown) {
@@ -284,6 +332,7 @@ export function DefenseDrones() {
 
   return (
     <>
+      <BossDrone ctl={carrier} idBase={CARRIER_ID} color={GOLD} size={1.8} nodePoints={150} defeatPoints={1000} />
       {slots.map((_, i) => (
         <group key={i} ref={(g) => void (groups.current[i] = g)} visible={false} userData={{ targetId: ID_BASE + i }}>
           <mesh>

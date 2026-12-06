@@ -9,10 +9,12 @@ export function DefenseHud() {
   const wave = useGame((s) => s.wave)
   const waveState = useGame((s) => s.waveState)
   const gates = useGame((s) => s.waveGates)
+  const bossWave = useGame((s) => s.bossWave)
   const countdown = useGame((s) => s.countdown)
   const pulseReady = useGame((s) => s.pulseReady)
   const overchargePending = useGame((s) => s.overchargePending)
   const repairs = useGame((s) => s.repairsBought)
+  const cleared = useGame((s) => s.wavesCleared)
   const deployables = useGame((s) => s.deployables)
   const buy = useGame((s) => s.buy)
   const patch = useGame((s) => s.patchDefense)
@@ -39,7 +41,8 @@ export function DefenseHud() {
       </div>
 
       {waveState === 'incoming' && (
-        <div className="banner">
+        <div className={`banner${bossWave ? ' boss' : ''}`}>
+          {bossWave && <strong>BOSS WAVE</strong>}
           <span>
             <b>Wave {wave}</b> in {countdown}
           </span>
@@ -60,15 +63,27 @@ export function DefenseHud() {
           </div>
           <div className="items">
             {SHOP.map((item) => {
+              if (item.unlock > cleared + 1) return null
+              if (item.unlock > cleared)
+                return (
+                  <div key={item.id} className="item locked">
+                    <b>{item.name}</b>
+                    <small>{item.desc}</small>
+                    <span className="cost">Unlocks after wave {item.unlock}</span>
+                  </div>
+                )
               const cost = item.id === 'repair' ? repairCost(repairs) : item.cost
               const maxed =
                 ((item.id === 'barrier' || item.id === 'pylon') && owned(item.id) >= 2) ||
                 (item.id === 'overcharge' && overchargePending) ||
                 (item.id === 'repair' && core >= 100)
               return (
-                <button key={item.id} className="item" disabled={energy < cost || maxed} onClick={() => buy(item.id)}>
+                <button key={item.id} className={`item${item.unlock === cleared ? ' new' : ''}`} disabled={energy < cost || maxed} onClick={() => buy(item.id)}>
                   {!isTouch && <kbd>{item.key}</kbd>}
-                  <b>{item.name}</b>
+                  <b>
+                    {item.name}
+                    {item.unlock === cleared && <em>NEW</em>}
+                  </b>
                   <small>{item.desc}</small>
                   <span className="cost">{maxed ? 'Maxed' : `${cost} energy`}</span>
                 </button>
