@@ -11,6 +11,12 @@ npm run dev      # http://localhost:5173
 npm run build    # production build in dist/
 ```
 
+## Deploy
+
+Every push to the default branch builds the game and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). One-time setup: repo **Settings → Pages → Source: GitHub Actions**.
+The site is at `https://<owner>.github.io/fun-fps/`.
+
 Controls: **WASD** move · **mouse** aim · **click** fire (hold for rapid) · **Space** jump · **Esc** pause.
 
 ## Stack
