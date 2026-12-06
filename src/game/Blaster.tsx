@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector2, Vector3, type Object3D } from 'three'
 import { COMBO_COLORS, CYAN, RED } from './colors'
 import { playTag, playGold, playZap } from './audio'
@@ -32,7 +32,15 @@ export function Blaster() {
   const strip = useRef<MeshBasicMaterial | null>(null)
   const beams = useRef<(Mesh | null)[]>([])
   const sparks = useRef<(Mesh | null)[]>([])
-  const st = useMemo(() => ({ trigger: false, cooldown: 0, recoil: 0, next: 0, life: new Float32Array(POOL) }), [])
+  const st = useMemo(
+    () => ({ trigger: false, cooldown: 0, recoil: 0, kick: 0, bob: 0, bobAmp: 0, next: 0, life: new Float32Array(POOL), lastEye: new Vector3() }),
+    [],
+  )
+  // The gun is parented to the camera so it moves in lockstep with the view (no one-frame lag).
+  useEffect(() => {
+    scene.add(camera)
+    return () => void scene.remove(camera)
+  }, [scene, camera])
   const raycaster = useMemo(() => new Raycaster(), [])
   const tmp = useMemo(() => ({ end: new Vector3(), start: new Vector3() }), [])
 
@@ -85,7 +93,7 @@ export function Blaster() {
     const beam = beams.current[i]
     const spark = sparks.current[i]
     if (beam && spark && gun.current) {
-      gun.current.updateMatrixWorld()
+      gun.current.updateWorldMatrix(true, false)
       gun.current.localToWorld(tmp.start.copy(MUZZLE_V))
       beam.position.lerpVectors(tmp.start, tmp.end, 0.5)
       beam.lookAt(tmp.end)
@@ -93,21 +101,26 @@ export function Blaster() {
       spark.position.copy(tmp.end)
       st.life[i] = 1
     }
-    st.recoil = 1
+    st.kick = 1
   }
 
   useFrame((_, delta) => {
     const g = gun.current
     if (!g) return
 
-    // Keep the blaster pinned to the lower-right of the view.
-    st.recoil = Math.max(0, st.recoil - delta * 10)
-    g.position.copy(camera.position)
-    g.quaternion.copy(camera.quaternion)
-    g.translateX(0.2)
-    g.translateY(-0.17)
-    g.translateZ(-0.4 + st.recoil * 0.05)
-    g.rotateX(st.recoil * 0.08)
+    // Recoil eases in fast and settles back smoothly instead of snapping.
+    const dt = Math.min(delta, 0.05)
+    st.kick = Math.max(0, st.kick - dt * 9)
+    st.recoil += (st.kick - st.recoil) * (1 - Math.exp(-dt * 40))
+    // Gentle walk bob that fades in and out with movement speed.
+    const speed = st.lastEye.distanceTo(world.playerEye) / Math.max(delta, 1e-3)
+    st.lastEye.copy(world.playerEye)
+    const moving = Math.min(1, speed > 20 ? 0 : speed / 7) // ignore teleports/respawns
+    st.bobAmp += (moving - st.bobAmp) * (1 - Math.exp(-dt * 8))
+    st.bob += dt * 9 * st.bobAmp
+    // Local offset in camera space: lower-right of the view.
+    g.position.set(0.2 + Math.sin(st.bob) * 0.006 * st.bobAmp, -0.17 - Math.abs(Math.cos(st.bob)) * 0.008 * st.bobAmp, -0.4 + st.recoil * 0.04)
+    g.rotation.set(st.recoil * 0.07, 0, 0)
 
     // Strip colour: red while recharging after being tagged, else the combo colour.
     const stunned = world.clock < world.stunnedUntil
@@ -136,9 +149,12 @@ export function Blaster() {
 
   return (
     <>
-      <group ref={gun} scale={0.55}>
-        <BlasterModel strip={(m) => void (strip.current = m)} />
-      </group>
+      {createPortal(
+        <group ref={gun} scale={0.55}>
+          <BlasterModel strip={(m) => void (strip.current = m)} />
+        </group>,
+        camera,
+      )}
 
       {Array.from({ length: POOL }, (_, i) => (
         <group key={i}>
