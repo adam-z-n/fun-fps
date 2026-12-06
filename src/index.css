@@ -111,6 +111,34 @@ kbd {
   box-shadow: 0 0 20px var(--cyan);
 }
 .overlay button:hover { background: #fff; }
+.overlay button.secondary { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); box-shadow: none; font-size: 15px; padding: 9px 26px; }
+.overlay button.secondary:hover { background: rgba(34, 230, 255, 0.15); }
+
+/* ---------- gauntlet ---------- */
+.run-bar {
+  position: absolute; top: 86px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 16px; padding: 5px 14px; border-radius: 10px; white-space: nowrap;
+  background: rgba(10, 8, 30, 0.55); border: 1px solid rgba(123, 92, 255, 0.4); font-variant-numeric: tabular-nums;
+}
+.run-bar label { margin-right: 4px; }
+.run-bar .over { color: #ff8a1f; }
+.run-bar .shields { display: flex; align-items: center; gap: 4px; }
+.run-bar .shields i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--cyan); }
+.run-bar .shields i.on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.lockdown {
+  position: absolute; top: 30%; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 18px; color: #fff; text-shadow: 0 0 10px var(--magenta);
+}
+.lockdown b { color: var(--magenta); letter-spacing: 0.2em; margin-right: 8px; animation: blink 0.8s steps(2) infinite; }
+.minimap {
+  position: absolute; top: 16px; left: max(16px, env(safe-area-inset-left)); width: 165px; height: auto;
+  image-rendering: pixelated; background: rgba(5, 4, 12, 0.6); border: 1px solid rgba(123, 92, 255, 0.45); border-radius: 8px; padding: 4px;
+}
+.stars { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 34px; flex-wrap: wrap; }
+.stars i { font-style: normal; color: rgba(255, 255, 255, 0.15); }
+.stars i.on { color: #ffd23f; text-shadow: 0 0 12px #ffd23f; }
+.stars small { flex-basis: 100%; text-align: center; font-size: 11px; opacity: 0.6; }
+.scores .stars-cell { color: #ffd23f; letter-spacing: 1px; }
 
 /* ---------- touch controls ---------- */
 html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -199,7 +227,7 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
 }
 
 /* mode picker */
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(520px, 100%); }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(640px, 100%); }
 .overlay .modes button {
   margin: 0; padding: 10px; border-radius: 12px; display: grid; gap: 2px; box-shadow: none; min-height: 44px;
   background: rgba(34, 230, 255, 0.08); border: 1px solid rgba(34, 230, 255, 0.4); color: #eef; font-size: 16px;
@@ -277,6 +305,9 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
 }
 .tbtn.pulse:disabled { opacity: 0.3; box-shadow: none; }
 @media (max-height: 500px), (max-width: 700px) {
+  .run-bar { top: 70px; gap: 10px; padding: 3px 10px; font-size: 12px; }
+  .minimap { width: 112px; top: 8px; }
+  .lockdown { top: 36%; font-size: 15px; }
   .boss-bar { top: 102px; } .boss-bar.solo { top: 66px; } .boss-bar small { display: none; }
   .core-bar { top: 66px; gap: 6px; padding: 4px 10px; font-size: 13px; }
   .meter { width: 90px; }
@@ -295,4 +326,9 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
   .items { grid-template-columns: 1fr; gap: 4px; }
   .item { padding: 5px 8px; font-size: 12px; min-height: 40px; gap: 0; }
   .item .cost { font-size: 11px; }
+}
+
+/* Touch: the pause button owns the top-left, so the minimap moves top-right (clear of FIRE/JUMP). */
+@media (pointer: coarse) {
+  .minimap { left: auto; right: max(10px, env(safe-area-inset-right)); top: 8px; width: 104px; }
 }

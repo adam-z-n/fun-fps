@@ -1,4 +1,4 @@
-import type { Result } from './scores'
+import { formatTime, type Result } from './scores'
 import type { Mode } from './modes'
 
 /** High-score table. Accuracy is shown as a bar so careful play stands out next to raw score. */
@@ -22,6 +22,8 @@ export function ScoreTable({
           <th>Score</th>
           <th>Accuracy</th>
           {mode === 'defense' && <th>Wave</th>}
+          {mode === 'gauntlet' && <th>Time</th>}
+          {mode === 'gauntlet' && <th>Stars</th>}
           <th>Tags</th>
           <th className="hide-sm">Combo</th>
           <th className="hide-sm">Date</th>
@@ -39,6 +41,8 @@ export function ScoreTable({
               </span>
             </td>
             {mode === 'defense' && <td className="num">{r.waves ?? 0}</td>}
+            {mode === 'gauntlet' && <td className="num">{formatTime(r.time ?? 0)}</td>}
+            {mode === 'gauntlet' && <td className="stars-cell">{'★'.repeat(r.stars ?? 1)}</td>}
             <td className="num">
               {r.hits}/{r.shots}
             </td>

@@ -63,10 +63,15 @@ export function Projectiles() {
           tmp.closest.set(world.playerEye.x, y, world.playerEye.z)
           if (tmp.closest.distanceTo(o.pos) < PLAYER_RADIUS && world.clock >= world.invulnUntil) {
             o.alive = false
-            world.stunnedUntil = world.clock + STUN
             world.invulnUntil = world.clock + INVULN
-            game.playerTagged()
-            playTagged()
+            if (world.shields > 0) {
+              world.shields--
+              game.shieldAbsorbed()
+            } else {
+              world.stunnedUntil = world.clock + STUN
+              game.playerTagged()
+              playTagged()
+            }
           }
         }
       }

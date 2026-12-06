@@ -19,6 +19,8 @@ export const world = {
   stunnedUntil: 0,
   /** Can't be tagged again until this clock time. */
   invulnUntil: 0,
+  /** Shield charges: each absorbs one orb hit (Gauntlet pickups). */
+  shields: 0,
   /** Double fire rate until this clock time (Core Defense upgrade). */
   overchargeUntil: 0,
   /** Current difficulty tuning, set at round start. */
@@ -27,6 +29,8 @@ export const world = {
   solids: [] as Object3D[],
   /** Set by <Projectiles/>; drones call it to launch an orb. */
   spawnOrb: (_from: Vector3, _dir: Vector3) => {},
+  /** Set by <Player/>: move the player's body. */
+  teleport: (_x: number, _y: number, _z: number) => {},
   // ---- Core Defense ----
   /** Core charge 0..100 (per-frame; the store gets whole numbers). */
   core: 100,

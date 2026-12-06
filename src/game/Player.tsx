@@ -31,13 +31,21 @@ export function Player() {
     () =>
       useGame.subscribe((s, prev) => {
         if (s.round !== prev.round && body.current) {
-          body.current.setTranslation(MODES[s.mode].spawn, true)
+          const sp = MODES[s.mode].spawn
+          body.current.setTranslation({ x: sp.x, y: sp.y, z: sp.z }, true)
           body.current.setLinvel({ x: 0, y: 0, z: 0 }, true)
-          camera.rotation.set(0, 0, 0)
+          camera.rotation.set(0, sp.yaw, 0, 'YXZ')
         }
       }),
     [camera],
   )
+
+  useEffect(() => {
+    game.teleport = (x, y, z) => {
+      body.current?.setTranslation({ x, y, z }, true)
+      body.current?.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    }
+  }, [])
 
   useFrame(() => {
     const b = body.current

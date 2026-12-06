@@ -20,11 +20,18 @@ export type Result = {
   /** Core Defense: waves cleared and the bonus they earned. */
   waves?: number
   waveBonus?: number
+  /** Gauntlet: level id, run time (s), par, stars (1-3) and bonuses. */
+  level?: string
+  time?: number
+  par?: number
+  stars?: number
+  timeBonus?: number
+  cleanBonus?: number
   date: string
 }
 
 const KEY = 'neon-tag-scores-v1'
-const KEEP = 80 // 10 per mode and difficulty
+const KEEP = 240 // 10 per board
 
 /** Accuracy bonus: up to +50% of points at 100% accuracy. */
 export const accuracyBonus = (points: number, accuracy: number) => Math.round(points * (accuracy / 100) * 0.5)
@@ -49,7 +56,10 @@ export function loadScores(): Result[] {
 
 export const difficultyOf = (r: Result): Difficulty => r.difficulty ?? 'normal'
 export const modeOf = (r: Result): Mode => r.mode ?? 'arena'
-const board = (r: Result) => `${modeOf(r)}/${difficultyOf(r)}`
+/** Leaderboards are per mode and difficulty (and per level in Gauntlet). */
+export const boardOf = (r: { mode?: Mode; difficulty?: Difficulty; level?: string }) =>
+  `${r.mode ?? 'arena'}${r.mode === 'gauntlet' ? ':' + (r.level ?? 'g1') : ''}/${r.difficulty ?? 'normal'}`
+const board = (r: Result) => boardOf(r)
 
 export function saveScore(list: Result[], r: Result): Result[] {
   const sorted = [...list, r].sort((a, b) => b.score - a.score || b.accuracy - a.accuracy)
@@ -63,3 +73,5 @@ export function saveScore(list: Result[], r: Result): Result[] {
   }
   return next
 }
+
+export const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

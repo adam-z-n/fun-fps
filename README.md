@@ -1,7 +1,7 @@
 # Neon Tag
 
-A non-violent, laser-tag-themed first-person web game built with React Three Fiber.
-A non-violent laser-tag shooter with two modes and four difficulty levels (Easy to Insane).
+A non-violent, laser-tag-themed first-person web game built with React Three Fiber,
+with three modes and four difficulty levels (Easy to Insane).
 
 ### Arena
 
@@ -20,7 +20,19 @@ Drones pour in from four gates in waves and drain the core's light once they lat
 - **Chargers** (100) fly straight at the core, **shielders** (200) need two tags, **swarms** (50) come in fours, and **scouts** (150) circle and shoot at you.
 - Clearing a wave earns a wave bonus. Then a 15-second build phase lets you spend energy: **light barrier** (tags drones that fly through it; your own shots pass through), **tag pylon** (auto-tags nearby drones), **overcharge** (double fire rate), **core repair**.
 - **Core pulse** (Q / PULSE button): once per wave, it clears every drone near the core.
+- Upgrades unlock one per wave: overcharge after wave 1, repair after 2, pylon after 3, barrier after 4.
+- **Boss waves** every 5th wave: the **Carrier** orbits high above the core dropping swarm packs. Its armoured body blocks shots; tag the weak spots on its spinning ring.
 - Desktop: **1–4** buy, **Enter** starts the next wave early.
+
+### Gauntlet
+
+Fight through a maze to the gold exit beacon, against the clock.
+
+- **Turrets** (150) are fixed and fire on sight, **runners** (150) patrol, **gold** (300) hides in side alcoves.
+- Pink-floored **lockdown rooms** seal their doors when you step in and open them when every drone inside is tagged (+300). The last room holds the **Hub** boss.
+- **Shields** absorb one hit. **Checkpoints** give +200 if you weren't tagged since the last one.
+- Score = points + accuracy bonus + 20 per second under par + clean bonuses. Stars for finishing, beating par, and being tagged at most twice.
+- Levels are plain text grids (`src/game/gauntlet/levels.ts`, legend in `level.ts`). The parser works out rooms, doors, patrols, the start facing and par, so a generator only has to output the same grid.
 
 ## Run
 
@@ -64,6 +76,8 @@ Controls: **WASD** move · **mouse** aim · **click** fire (hold for rapid) · *
 | `src/game/BlasterModel.tsx` | Low-poly blaster built from primitives |
 | `src/game/modes.ts`, `difficulty.ts` | Mode and difficulty definitions |
 | `src/game/defense/` | Core Defense: level, wave director and drones, deployables, HUD, shop config |
+| `src/game/BossDrone.tsx` | Shared boss: armoured body, spinning weak-spot ring (Carrier, Hub) |
+| `src/game/gauntlet/` | Gauntlet: level format and parser, maze geometry and doors, drones, director, HUD and minimap |
 | `src/game/audio.ts` | Synthesized zap and tag sounds (Web Audio, no files) |
 
 ## Performance rule

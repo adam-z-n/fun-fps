@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { isTouch, resetTouch } from './input'
 import { accuracyBonus, loadScores, saveScore, type Result } from './scores'
+import { LEVELS } from './gauntlet/levels'
 import { world } from './world'
 import { DIFFICULTIES, loadDifficulty, saveDifficulty, type Difficulty } from './difficulty'
 import { loadMode, saveMode, type Mode } from './modes'
@@ -56,6 +57,24 @@ type DefenseState = {
   deployables: Deployable[]
 }
 
+type GauntletState = {
+  levelId: string
+  /** Whole seconds since the run started. */
+  elapsed: number
+  shields: number
+  cleanTotal: number
+  /** Enemies left in the lockdown room you're sealed in, or -1. */
+  lockLeft: number
+}
+const freshGauntlet = (): Omit<GauntletState, 'levelId'> => ({ elapsed: 0, shields: 0, cleanTotal: 0, lockLeft: -1 })
+
+/** Gauntlet stars: finishing, beating par, and being tagged at most twice. */
+export const gauntletStars = (time: number, par: number, tagged: number) => 1 + (time <= par ? 1 : 0) + (tagged <= 2 ? 1 : 0)
+/** Points per second under par. */
+export const TIME_BONUS_RATE = 20
+export const CLEAN_BONUS = 200
+export const ROOM_BONUS = 300
+
 const freshDefense = (): DefenseState => ({
   wave: 0,
   waveState: 'incoming',
@@ -73,7 +92,8 @@ const freshDefense = (): DefenseState => ({
   deployables: [],
 })
 
-type GameState = DefenseState & {
+type GameState = DefenseState &
+  GauntletState & {
   mode: Mode
   setMode: (m: Mode) => void
   difficulty: Difficulty
@@ -113,6 +133,11 @@ type GameState = DefenseState & {
   buy: (item: ShopItem) => boolean
   firePulse: () => void
   spendCharge: (id: number) => void
+  // Gauntlet
+  patchGauntlet: (p: Partial<GauntletState>) => void
+  shieldAbsorbed: () => void
+  addShield: () => void
+  cleanSection: () => void
 }
 
 let popupId = 0
@@ -129,6 +154,8 @@ export const useGame = create<GameState>((set, get) => {
 
   return {
     ...freshDefense(),
+    ...freshGauntlet(),
+    levelId: LEVELS[0].id,
     mode: loadMode(),
     setMode: (mode) => {
       saveMode(mode)
@@ -161,8 +188,10 @@ export const useGame = create<GameState>((set, get) => {
       world.diff = DIFFICULTIES[get().difficulty]
       world.core = 100
       world.overchargeUntil = 0
+      world.shields = 0
       set((s) => ({
         ...freshDefense(),
+        ...freshGauntlet(),
         phase: 'playing',
         round: s.round + 1,
         points: 0,
@@ -190,9 +219,22 @@ export const useGame = create<GameState>((set, get) => {
       const accuracy = s.shots ? Math.round((s.hits / s.shots) * 100) : 0
       const bonus = accuracyBonus(s.points, accuracy)
       const waveBonus = s.mode === 'defense' ? s.waveBonusTotal : 0
+      let gauntlet: Partial<Result> = {}
+      if (s.mode === 'gauntlet') {
+        const level = LEVELS.find((l) => l.id === s.levelId) ?? LEVELS[0]
+        const time = Math.round(world.clock * 10) / 10
+        gauntlet = {
+          level: level.id,
+          time,
+          par: level.par,
+          stars: gauntletStars(time, level.par, s.tagged),
+          timeBonus: Math.round(Math.max(0, level.par - time) * TIME_BONUS_RATE),
+          cleanBonus: s.cleanTotal,
+        }
+      }
       const result: Result = {
         id: Date.now(),
-        score: s.points + bonus + waveBonus,
+        score: s.points + bonus + waveBonus + (gauntlet.timeBonus ?? 0) + (gauntlet.cleanBonus ?? 0),
         points: s.points,
         bonus,
         accuracy,
@@ -203,6 +245,7 @@ export const useGame = create<GameState>((set, get) => {
         difficulty: s.difficulty,
         mode: s.mode,
         ...(s.mode === 'defense' ? { waves: s.wavesCleared, waveBonus } : {}),
+        ...gauntlet,
         date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
       }
       set({ phase: 'over', lastResult: result, highScores: saveScore(s.highScores, result) })
@@ -305,6 +348,21 @@ export const useGame = create<GameState>((set, get) => {
       }
       set({ pulseReady: false })
       popup(n ? `Pulse cleared ${n}` : 'Pulse', 'info')
+    },
+    // ---- Gauntlet ----
+    patchGauntlet: (p) => set(p),
+    shieldAbsorbed: () => {
+      set({ shields: world.shields })
+      popup('Shield absorbed', 'info')
+    },
+    addShield: () => {
+      world.shields = Math.min(2, world.shields + 1)
+      set({ shields: world.shields })
+      popup('Shield +1', 'info')
+    },
+    cleanSection: () => {
+      set((s) => ({ cleanTotal: s.cleanTotal + CLEAN_BONUS }))
+      popup(`Clean section +${CLEAN_BONUS}`, 'gold')
     },
     spendCharge: (id) =>
       set((s) => ({

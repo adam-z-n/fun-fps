@@ -3,9 +3,11 @@ import { isTouch } from './input'
 import { unlockAudio } from './audio'
 import { TouchControls } from './TouchControls'
 import { ScoreTable } from './ScoreTable'
-import { difficultyOf, modeOf, rating } from './scores'
+import { boardOf, formatTime, modeOf, rating } from './scores'
 import { MODES, MODE_ORDER } from './modes'
 import { DefenseHud } from './defense/DefenseHud'
+import { GauntletHud } from './gauntlet/GauntletHud'
+import { levelById } from './gauntlet/levels'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from './difficulty'
 
 function ModePicker() {
@@ -48,12 +50,14 @@ function DifficultyPicker() {
 function Leaderboard({ highlight, limit }: { highlight?: number; limit: number }) {
   const difficulty = useGame((s) => s.difficulty)
   const mode = useGame((s) => s.mode)
-  const scores = useGame((s) => s.highScores).filter((r) => difficultyOf(r) === difficulty && modeOf(r) === mode)
+  const level = useGame((s) => s.levelId)
+  const board = boardOf({ mode, difficulty, level })
+  const scores = useGame((s) => s.highScores).filter((r) => boardOf(r) === board)
   if (!scores.length) return null
   return (
     <>
       <h2>
-        High scores · {MODES[mode].label} · {DIFFICULTIES[difficulty].label}
+        High scores · {mode === 'gauntlet' ? levelById(level).name : MODES[mode].label} · {DIFFICULTIES[difficulty].label}
       </h2>
       <ScoreTable scores={scores} highlight={highlight} limit={limit} mode={mode} />
     </>
@@ -64,13 +68,23 @@ function Results() {
   const r = useGame((s) => s.lastResult)
   const all = useGame((s) => s.highScores)
   if (!r) return null
-  const scores = all.filter((x) => difficultyOf(x) === difficultyOf(r) && modeOf(x) === modeOf(r))
+  const scores = all.filter((x) => boardOf(x) === boardOf(r))
   const defense = modeOf(r) === 'defense'
+  const gauntlet = modeOf(r) === 'gauntlet'
   const rank = scores.findIndex((x) => x.id === r.id)
+  const diff = r.difficulty ?? 'normal'
   return (
     <>
-      <h1>{defense ? 'CORE LOST' : 'ROUND OVER'}</h1>
-      <div className={`diff-tag ${difficultyOf(r)}`}>{DIFFICULTIES[difficultyOf(r)].label}</div>
+      <h1>{defense ? 'CORE LOST' : gauntlet ? 'RUN COMPLETE' : 'ROUND OVER'}</h1>
+      <div className={`diff-tag ${diff}`}>{DIFFICULTIES[diff].label}</div>
+      {gauntlet && (
+        <div className="stars" aria-label={`${r.stars} of 3 stars`}>
+          {[1, 2, 3].map((i) => (
+            <i key={i} className={i <= (r.stars ?? 1) ? 'on' : ''}>★</i>
+          ))}
+          <small>Finish · Beat par · Tagged ≤ 2×</small>
+        </div>
+      )}
       {rank === 0 && scores.length > 1 && <div className="badge">New high score!</div>}
       <div className="results">
         <div>
@@ -87,6 +101,12 @@ function Results() {
             <label>Waves cleared</label>
             <strong>{r.waves ?? 0}</strong>
           </div>
+        ) : gauntlet ? (
+          <div>
+            <label>Time</label>
+            <strong>{formatTime(r.time ?? 0)}</strong>
+            <small>par {formatTime(r.par ?? 0)}</small>
+          </div>
         ) : null}
         <div>
           <label>Drones tagged</label>
@@ -98,7 +118,13 @@ function Results() {
       </div>
       <p className="breakdown">
         {r.points.toLocaleString()} points
-        {defense && <> + <b>{(r.waveBonus ?? 0).toLocaleString()} wave bonus</b></>} + <b>{r.bonus.toLocaleString()} accuracy bonus</b> · best combo {r.bestCombo}
+        {defense && <> + <b>{(r.waveBonus ?? 0).toLocaleString()} wave bonus</b></>}
+        {gauntlet && (
+          <>
+            {' '}+ <b>{(r.timeBonus ?? 0).toLocaleString()} time bonus</b> + <b>{(r.cleanBonus ?? 0).toLocaleString()} clean bonus</b>
+          </>
+        )}{' '}
+        + <b>{r.bonus.toLocaleString()} accuracy bonus</b> · best combo {r.bestCombo}
         {r.tagged > 0 && ` · tagged ${r.tagged}×`}
       </p>
       <Leaderboard highlight={r.id} limit={5} />
@@ -121,6 +147,7 @@ export function Hud() {
   const start = useGame((s) => s.start)
   const mode = useGame((s) => s.mode)
   const wave = useGame((s) => s.wave)
+  const elapsed = useGame((s) => s.elapsed)
   const accuracy = shots ? Math.round((hits / shots) * 100) : 100
   const mult = multiplierFor(combo)
 
@@ -169,6 +196,11 @@ export function Hud() {
                 <label>Time</label>
                 <strong>{timeLeft}</strong>
               </div>
+            ) : mode === 'gauntlet' ? (
+              <div>
+                <label>Time</label>
+                <strong>{formatTime(elapsed)}</strong>
+              </div>
             ) : (
               <div>
                 <label>Wave</label>
@@ -177,7 +209,8 @@ export function Hud() {
             )}
           </div>
           {mode === 'defense' && <DefenseHud />}
-          <BossBar solo={mode !== 'defense'} />
+          {mode === 'gauntlet' && <GauntletHud />}
+          <BossBar solo={mode === 'arena'} />
         </>
       )}
 
@@ -192,6 +225,16 @@ export function Hud() {
                 <li><i className="dot scout" /> Scout 100: shoots light orbs, so dodge them</li>
                 <li><i className="dot runner" /> Runner 150: fast, low, hides behind cover</li>
                 <li><i className="dot gold" /> Gold 300: rare, leaves after 7 s</li>
+              </ul>
+            </>
+          ) : mode === 'gauntlet' ? (
+            <>
+              <p>Fight through the maze to the gold exit beacon. Pink-floored rooms lock behind you until every drone inside is tagged. Beat par and avoid getting tagged for stars.</p>
+              <ul className="legend">
+                <li><i className="dot scout" /> Turret 150: fixed, fires at you on sight</li>
+                <li><i className="dot runner" /> Runner 150: patrols back and forth</li>
+                <li><i className="dot gold" /> Gold 300: tucked away in side alcoves</li>
+                <li><i className="dot shielder" /> Shield: absorbs one hit · Checkpoint: +200 if you weren't tagged since the last</li>
               </ul>
             </>
           ) : (
@@ -222,7 +265,7 @@ export function Hud() {
             </ul>
           )}
           <DifficultyPicker />
-          <button onClick={begin}>{mode === 'arena' ? 'Enter the arena' : 'Defend the core'}</button>
+          <button onClick={begin}>{mode === 'arena' ? 'Enter the arena' : mode === 'gauntlet' ? 'Run the gauntlet' : 'Defend the core'}</button>
           <Leaderboard limit={5} />
         </div>
       )}
@@ -231,6 +274,9 @@ export function Hud() {
         <div className="overlay">
           <h1>PAUSED</h1>
           <button onClick={lockPointer}>Resume</button>
+          <button className="secondary" onClick={begin}>
+            Restart
+          </button>
         </div>
       )}
 

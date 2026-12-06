@@ -10,6 +10,10 @@ import { DefenseArena } from './game/defense/DefenseArena'
 import { DefenseDrones } from './game/defense/DefenseDrones'
 import { Deployables } from './game/defense/Deployables'
 import { DefenseKeys } from './game/defense/DefenseKeys'
+import { GauntletLevel } from './game/gauntlet/GauntletLevel'
+import { GauntletDrones } from './game/gauntlet/GauntletDrones'
+import { GauntletDirector } from './game/gauntlet/GauntletDirector'
+import { levelById } from './game/gauntlet/levels'
 import { Blaster } from './game/Blaster'
 import { RoundTimer } from './game/RoundTimer'
 import { Projectiles } from './game/Projectiles'
@@ -33,6 +37,7 @@ export default function App() {
   const mode = useGame((s) => s.mode)
   const pause = useGame((s) => s.pause)
   const resume = useGame((s) => s.resume)
+  const level = levelById(useGame((s) => s.levelId))
 
   // Pause when the tab/app is backgrounded (pointer lock covers this on desktop).
   useEffect(() => {
@@ -64,12 +69,17 @@ export default function App() {
 
         <Suspense fallback={null}>
           {/* Remount the physics world per mode so the player spawns into the right level. */}
-          <Physics key={mode} paused={phase !== 'playing'}>
-            {mode === 'arena' ? <Arena /> : <DefenseArena />}
+          <Physics key={mode === 'gauntlet' ? `${mode}:${level.id}` : mode} paused={phase !== 'playing'}>
+            {mode === 'arena' ? <Arena /> : mode === 'defense' ? <DefenseArena /> : <GauntletLevel level={level} />}
             <Player />
           </Physics>
           {mode === 'arena' ? (
             <Drones />
+          ) : mode === 'gauntlet' ? (
+            <>
+              <GauntletDrones level={level} />
+              <GauntletDirector level={level} />
+            </>
           ) : (
             <>
               <DefenseDrones />
