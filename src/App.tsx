@@ -1,0 +1,58 @@
+import { Suspense } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { KeyboardControls, PointerLockControls } from '@react-three/drei'
+import { Physics } from '@react-three/rapier'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
+import { Arena } from './game/Arena'
+import { Player, type Controls } from './game/Player'
+import { Drones } from './game/Drones'
+import { Blaster } from './game/Blaster'
+import { RoundTimer } from './game/RoundTimer'
+import { Hud } from './game/Hud'
+import { useGame } from './game/store'
+
+const keyMap: { name: Controls; keys: string[] }[] = [
+  { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
+  { name: 'backward', keys: ['KeyS', 'ArrowDown'] },
+  { name: 'left', keys: ['KeyA', 'ArrowLeft'] },
+  { name: 'right', keys: ['KeyD', 'ArrowRight'] },
+  { name: 'jump', keys: ['Space'] },
+]
+
+export default function App() {
+  const phase = useGame((s) => s.phase)
+  const pause = useGame((s) => s.pause)
+  const resume = useGame((s) => s.resume)
+
+  return (
+    <KeyboardControls map={keyMap}>
+      <Canvas camera={{ fov: 75, near: 0.05, far: 200 }} dpr={[1, 2]}>
+        <color attach="background" args={['#05040c']} />
+        <fog attach="fog" args={['#05040c', 18, 60]} />
+        <ambientLight intensity={0.35} />
+        <hemisphereLight args={['#6a5cff', '#05040c', 0.6]} />
+        <pointLight position={[0, 6, 0]} intensity={40} color="#7b5cff" />
+        <pointLight position={[-14, 4, -14]} intensity={30} color="#22e6ff" />
+        <pointLight position={[14, 4, 14]} intensity={30} color="#ff2bd6" />
+
+        <Suspense fallback={null}>
+          <Physics paused={phase !== 'playing'}>
+            <Arena />
+            <Player />
+          </Physics>
+          <Drones />
+          <Blaster />
+          <RoundTimer />
+        </Suspense>
+
+        {/* Locking is started from HUD buttons; the selector just stops drei auto-locking on any click. */}
+        <PointerLockControls selector="#no-auto-lock" onLock={resume} onUnlock={pause} />
+
+        <EffectComposer>
+          <Bloom mipmapBlur luminanceThreshold={1} intensity={1.1} />
+        </EffectComposer>
+      </Canvas>
+      <Hud />
+    </KeyboardControls>
+  )
+}

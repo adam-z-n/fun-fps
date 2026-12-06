@@ -1,0 +1,83 @@
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useKeyboardControls } from '@react-three/drei'
+import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier'
+import { Vector3 } from 'three'
+import { useGame } from './store'
+
+export type Controls = 'forward' | 'backward' | 'left' | 'right' | 'jump'
+
+const SPEED = 7
+const JUMP = 5.5
+const EYE_HEIGHT = 0.6
+const SPAWN = { x: 0, y: 1.5, z: 15 }
+const UP = new Vector3(0, 1, 0)
+
+export function Player() {
+  const body = useRef<RapierRigidBody>(null)
+  const [, getKeys] = useKeyboardControls<Controls>()
+  const camera = useThree((s) => s.camera)
+  const { rapier, world } = useRapier()
+
+  // Scratch vectors reused each frame to avoid garbage.
+  const v = useRef({ fwd: new Vector3(), side: new Vector3(), dir: new Vector3() }).current
+
+  // Back to spawn, facing into the arena, at the start of every round.
+  useEffect(
+    () =>
+      useGame.subscribe((s, prev) => {
+        if (s.round !== prev.round && body.current) {
+          body.current.setTranslation(SPAWN, true)
+          body.current.setLinvel({ x: 0, y: 0, z: 0 }, true)
+          camera.rotation.set(0, 0, 0)
+        }
+      }),
+    [camera],
+  )
+
+  useFrame(() => {
+    const b = body.current
+    if (!b) return
+    const playing = useGame.getState().phase === 'playing'
+    const { forward, backward, left, right, jump } = getKeys()
+
+    camera.getWorldDirection(v.fwd)
+    v.fwd.y = 0
+    v.fwd.normalize()
+    v.side.crossVectors(v.fwd, UP)
+    v.dir
+      .set(0, 0, 0)
+      .addScaledVector(v.fwd, Number(forward) - Number(backward))
+      .addScaledVector(v.side, Number(right) - Number(left))
+    if (v.dir.lengthSq() > 0) v.dir.normalize().multiplyScalar(SPEED)
+    if (!playing) v.dir.set(0, 0, 0)
+
+    const vel = b.linvel()
+    let vy = vel.y
+    if (playing && jump) {
+      // Grounded if a short ray down from the capsule centre hits something.
+      const t = b.translation()
+      const ray = new rapier.Ray(t, { x: 0, y: -1, z: 0 })
+      const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, b)
+      if (hit && vy <= 0.5) vy = JUMP
+    }
+    b.setLinvel({ x: v.dir.x, y: vy, z: v.dir.z }, true)
+
+    const t = b.translation()
+    camera.position.set(t.x, t.y + EYE_HEIGHT, t.z)
+  })
+
+  return (
+    <RigidBody
+      ref={body}
+      colliders={false}
+      position={[SPAWN.x, SPAWN.y, SPAWN.z]}
+      enabledRotations={[false, false, false]}
+      friction={0}
+      canSleep={false}
+    >
+      {/* half-height 0.5 + radius 0.4 → 1.8 units tall */}
+      <CapsuleCollider args={[0.5, 0.4]} />
+    </RigidBody>
+  )
+}
