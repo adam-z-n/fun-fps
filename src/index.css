@@ -137,12 +137,13 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
   display: grid; place-items: center;
 }
 .tbtn.fire {
-  right: max(24px, env(safe-area-inset-right)); bottom: 28px; width: 92px; height: 92px;
+  /* Raised and pulled in from the corner so the lower-right stays free for aiming drags. */
+  right: calc(max(24px, env(safe-area-inset-right)) + 66px); bottom: 100px; width: 92px; height: 92px;
   background: rgba(255, 43, 214, 0.35); border: 2px solid var(--magenta); box-shadow: 0 0 18px var(--magenta);
 }
 .tbtn.fire:active { background: rgba(255, 43, 214, 0.7); }
 .tbtn.jump {
-  right: calc(max(24px, env(safe-area-inset-right)) + 108px); bottom: 36px; width: 64px; height: 64px; font-size: 12px;
+  right: calc(max(24px, env(safe-area-inset-right)) + 176px); bottom: 96px; width: 64px; height: 64px; font-size: 12px;
   background: rgba(34, 230, 255, 0.2); border: 2px solid var(--cyan); box-shadow: none;
 }
 .tbtn.pause {
@@ -255,7 +256,7 @@ html, body { touch-action: none; -webkit-user-select: none; user-select: none; -
 .item kbd { position: absolute; top: 6px; right: 6px; min-width: 0; margin: 0; padding: 0 6px; font-size: 11px; }
 .popup.info { color: #ffd23f; }
 .tbtn.pulse {
-  right: max(24px, env(safe-area-inset-right)); bottom: 136px; width: 64px; height: 64px; font-size: 11px;
+  right: max(24px, env(safe-area-inset-right)); bottom: 176px; width: 64px; height: 64px; font-size: 11px;
   background: rgba(34, 230, 255, 0.25); border: 2px solid var(--cyan); box-shadow: 0 0 14px var(--cyan); z-index: 4;
 }
 .tbtn.pulse:disabled { opacity: 0.3; box-shadow: none; }
